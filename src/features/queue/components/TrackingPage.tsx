@@ -19,13 +19,13 @@ function formatTime(value: string, timeZone?: string) {
     }).format(date);
 }
 
-function stageClass(step: "joined" | "waiting" | "called" | "service" | "completed", status: TrackingVisit["status"]) {
-  const stages = ["joined", "waiting", "called", "service", "completed"] as const;
+function stageClass(step: "joined" | "waiting" | "service", status: TrackingVisit["status"]) {
+  const stages = ["joined", "waiting", "service"] as const;
   const currentStage = {
     WAITING: 1,
     ASSIGNED: 2,
-    IN_PROGRESS: 3,
-    COMPLETED: 5,
+    IN_PROGRESS: 2,
+    COMPLETED: 3,
     SKIPPED: -1,
   }[status];
   const stageIndex = stages.indexOf(step);
@@ -174,23 +174,19 @@ export function TrackingPage() {
   const activeWait = visit.status === "WAITING" || visit.status === "ASSIGNED";
   const wait = visit.estimatedWait;
   const timeZone = visit.salon?.timezone;
-  const joinedAt = formatTime(visit.joinedAt, timeZone);
   const serviceStartedAt = visit.serviceStartedAt
     ? formatTime(visit.serviceStartedAt, timeZone)
     : null;
   const expectedCompletionAt = visit.expectedCompletionAt
     ? formatTime(visit.expectedCompletionAt, timeZone)
     : null;
-  const lastUpdatedAt = formatTime(visit.lastUpdatedAt, timeZone);
   const remainingServiceMinutes = visit.expectedCompletionAt
     ? Math.max(0, Math.ceil((new Date(visit.expectedCompletionAt).getTime() - Date.now()) / 60_000))
     : null;
   const steps = [
     { key: "joined" as const, label: "Joined" },
-    { key: "waiting" as const, label: "Waiting" },
-    { key: "called" as const, label: "Called" },
-    { key: "service" as const, label: "In Service" },
-    { key: "completed" as const, label: "Completed" },
+    { key: "waiting" as const, label: "In Queue" },
+    { key: "service" as const, label: "Service" },
   ];
   const shareToken = trackingToken || (salonSlug ? getTrackingToken(salonSlug) : null);
   const trackingUrl = shareToken
@@ -239,9 +235,13 @@ export function TrackingPage() {
         <AppHeader
           backTo={visit.salon ? `/s/${visit.salon.slug}` : undefined}
           salonSlug={visit.salon?.slug ?? salonSlug}
-          title="My Queue"
         />
-        <section className="queue-overview">
+        <section
+          className="queue-overview"
+          style={{
+            backgroundImage: 'linear-gradient(180deg, rgba(28,26,43,.12) 5%, rgba(28,26,43,.88) 100%), url("https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=1400&q=85")',
+          }}
+        >
           <div className="tracking-salon">
             {visit.salon?.logoUrl ? <img src={visit.salon.logoUrl} alt="" /> : <span className="salon-monogram" aria-hidden="true">{(visit.salon?.name ?? "T").trim().charAt(0).toUpperCase()}</span>}
             <div>
@@ -256,7 +256,7 @@ export function TrackingPage() {
                 {statusLabel}
               </span>
               <p>Queue token</p>
-              <h1>#{String(visit.tokenNumber).padStart(3, "0")}</h1>
+              <h1>#T-{String(visit.tokenNumber).padStart(3, "0")}</h1>
             </div>
             {visit.assignedBarber ? <p className="queue-overview-barber">With {visit.assignedBarber.name || "your barber"}</p> : null}
           </div>
@@ -266,9 +266,7 @@ export function TrackingPage() {
           <div className="tracking-stats">
             <div>
               <p>Current position</p>
-              <strong>
-                {visit.queuePosition ?? "—"}
-              </strong>
+              <strong>{visit.queuePosition ?? "—"}</strong>
               {visit.customersAhead !== null ? (
                 <small>{visit.customersAhead} {visit.customersAhead === 1 ? "customer" : "customers"} ahead</small>
               ) : null}
@@ -299,35 +297,13 @@ export function TrackingPage() {
             })}
           </div>
 
-          {visit.status === "SKIPPED" ? (
-            <div className="queue-alert skipped-alert" role="status">
-              This visit was marked as a no-show. Contact the salon if you need help.
-            </div>
-          ) : visit.status === "COMPLETED" ? (
-            <div className="queue-alert completed-alert" role="status">Your visit is complete. Thank you for choosing {visit.salon?.name ?? "this salon"}.</div>
-          ) : visit.status === "IN_PROGRESS" ? (
-            <div className="queue-alert" role="status">Your service has started.</div>
-          ) : (
-            <div className="queue-alert" role="status">
-              {refreshing ? "Refreshing your queue status…" : "Queue updates appear here automatically."}
-            </div>
-          )}
-
-          {error && visit ? <p className="stale-status-note" role="status">{error.message} Showing the last available update.</p> : null}
-          {trackingSaveWarning ? <p className="tracking-update-note" role="status">{trackingSaveWarning}</p> : null}
-          <button className="secondary-button refresh-button" type="button" onClick={() => setRefresh((value) => value + 1)} disabled={refreshing}>
-            {refreshing ? "Refreshing…" : "Refresh Status"}
-          </button>
-          <button className="secondary-button" type="button" onClick={() => void shareTrackingLink()}>
-            ↗ Share Tracking Link
-          </button>
-          {shareMessage ? <p className="share-feedback" role="status">{shareMessage}</p> : null}
           {visit.assignedBarber ? (
             <section className="tracking-barber">
               {visit.assignedBarber.profileImageUrl
                 ? <img src={visit.assignedBarber.profileImageUrl} alt="" />
                 : <span aria-hidden="true">{visit.assignedBarber.name?.trim().charAt(0) || "B"}</span>}
-              <div><small>YOUR BARBER</small><strong>{visit.assignedBarber.name || "Assigned barber"}</strong></div>
+              <div><small>ASSIGNED BARBER</small><strong>{visit.assignedBarber.name || "Assigned barber"}</strong></div>
+              <span className="tracking-barber-arrow" aria-hidden="true">›</span>
             </section>
           ) : null}
           {visit.services.length ? (
@@ -336,6 +312,18 @@ export function TrackingPage() {
               <p>{visit.services.join(" · ")}</p>
             </section>
           ) : null}
+
+          {visit.status === "SKIPPED" ? (
+            <div className="queue-alert skipped-alert" role="status">
+              This visit was marked as a no-show. Contact the salon if you need help.
+            </div>
+          ) : visit.status === "COMPLETED" ? (
+            <div className="queue-alert completed-alert" role="status">Your visit is complete. Thank you for choosing {visit.salon?.name ?? "this salon"}.</div>
+          ) : visit.status === "IN_PROGRESS" ? (
+            <div className="queue-alert" role="status">Your service has started.</div>
+          ) : null}
+          {error && visit ? <p className="stale-status-note" role="status">{error.message} Showing the last available update.</p> : null}
+          {trackingSaveWarning ? <p className="tracking-update-note" role="status">{trackingSaveWarning}</p> : null}
           {serviceStartedAt || expectedCompletionAt ? (
             <section className="tracking-services" aria-label="Service timing">
               <h2>Service timing</h2>
@@ -348,11 +336,18 @@ export function TrackingPage() {
               ) : null}
             </section>
           ) : null}
-          {joinedAt ? <p className="joined-time">Joined {joinedAt}</p> : null}
-          {lastUpdatedAt ? <p className="joined-time">Last updated {lastUpdatedAt}</p> : null}
           <div className="notification-note">
             <p>Queue details refresh automatically. Reopen My Queue from the salon page any time.</p>
           </div>
+          <div className="tracking-action-dock">
+            <button className="secondary-button refresh-button" type="button" onClick={() => setRefresh((value) => value + 1)} disabled={refreshing}>
+              {refreshing ? "Refreshing…" : "Refresh Status"}
+            </button>
+            <button className="secondary-button" type="button" onClick={() => void shareTrackingLink()}>
+              ↗ Share Tracking Link
+            </button>
+          </div>
+          {shareMessage ? <p className="share-feedback" role="status">{shareMessage}</p> : null}
           {visit.salon ? <button className="text-button" type="button" onClick={() => navigate(`/s/${visit.salon?.slug}`)}>Back to Salon</button> : null}
         </div>
       </div>

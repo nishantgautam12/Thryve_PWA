@@ -70,7 +70,7 @@ describe("queue confirmation", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("#017")).toBeInTheDocument();
+    expect(await screen.findByText("#T-017")).toBeInTheDocument();
     expect(window.localStorage.getItem("thryve:customer-tracking:test-salon")).toBe(trackingToken);
     await userEvent.setup().click(screen.getByRole("button", { name: /Share Tracking Link/ }));
     expect(share).toHaveBeenCalledWith(expect.objectContaining({
@@ -80,12 +80,13 @@ describe("queue confirmation", () => {
     expect(await screen.findByText("My queue tracking page")).toBeInTheDocument();
   });
 
-  it("resolves an active-visit conflict through the current customer session", async () => {
+  it("shows the recovered active visit before opening My Queue", async () => {
     window.sessionStorage.setItem("thryve:customer-journey:test-salon", JSON.stringify({
       selectedIds: ["service-id"],
       customerName: "A customer",
       phone: "9876543210",
       notes: "",
+      whatsappConsent: true,
       joinIdempotencyKey: "active-conflict-key",
       confirmation: null,
     }));
@@ -120,8 +121,17 @@ describe("queue confirmation", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("Existing My Queue")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "You’re already in the queue" })).toBeInTheDocument();
+    expect(await screen.findByText("Test Salon")).toBeInTheDocument();
+    expect(screen.getByText("#T-023")).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("2 customers ahead")).toBeInTheDocument();
     expect(queueApi.myQueue).toHaveBeenCalledWith("test-salon");
+    expect(queueApi.join).toHaveBeenCalledWith("test-salon", expect.objectContaining({
+      notificationConsent: { webPush: false, whatsapp: true, sms: false },
+    }), "active-conflict-key");
+    await userEvent.setup().click(screen.getByRole("button", { name: /View My Queue/ }));
+    expect(await screen.findByText("Existing My Queue")).toBeInTheDocument();
   });
 
   it("returns to the salon from the active-visit screen", async () => {

@@ -8,9 +8,21 @@ import type { SalonService } from "../../../types/api";
 import { servicesApi } from "../api/services.api";
 
 const MAX_SELECTED_SERVICES = 10;
+const SERVICE_IMAGES = {
+  hair: "https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=240&q=80",
+  beard: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=240&q=80",
+  skin: "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=240&q=80",
+};
 
 function categoryMatches(serviceCategory: string, selectedCategory: string) {
   return serviceCategory.trim().toLocaleLowerCase() === selectedCategory.trim().toLocaleLowerCase();
+}
+
+function getServiceImage(category: string) {
+  const normalized = category.toLocaleLowerCase();
+  if (normalized.includes("beard")) return SERVICE_IMAGES.beard;
+  if (normalized.includes("skin") || normalized.includes("facial")) return SERVICE_IMAGES.skin;
+  return SERVICE_IMAGES.hair;
 }
 
 export function ServicesPage() {
@@ -95,7 +107,7 @@ export function ServicesPage() {
       <div className="phone-shell service-shell">
         <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Services" />
         <div className="page-heading service-page-heading">
-          <h1>Choose your services</h1>
+          <h1>Select Services</h1>
           <p>Select the services you’d like during this visit.</p>
         </div>
         <div className="category-pills" aria-label="Filter services">
@@ -123,6 +135,7 @@ export function ServicesPage() {
                 onClick={() => toggle(service.id)}
                 aria-pressed={checked}
               >
+                <img className="service-photo" src={getServiceImage(service.category)} alt="" loading="lazy" />
                 <span className="service-copy">
                   <span className="service-title-row">
                     <span className="service-title">{service.name}</span>

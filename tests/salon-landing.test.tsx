@@ -261,7 +261,7 @@ describe("salon landing availability", () => {
     );
 
     expect(await screen.findByText("You’re already in the queue")).toBeInTheDocument();
-    expect(screen.getByText(/Token #012/)).toBeInTheDocument();
+    expect(screen.getByText(/Token #T-012/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "My Queue · #T-012" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View My Queue" })).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "View My Queue" }));

@@ -35,10 +35,17 @@ function getTodayHours(salon: Salon) {
 
 function categoryIcon(category: string) {
   const normalized = category.toLowerCase();
-  if (normalized.includes("beard")) return "⌁";
+  if (normalized.includes("beard")) return "♧";
   if (normalized.includes("skin") || normalized.includes("facial")) return "✦";
   if (normalized.includes("combo")) return "✂";
-  return "✂";
+  return "⌁";
+}
+
+function categoryLabel(category: string) {
+  const normalized = category.toLowerCase();
+  if (normalized.includes("skin")) return "Facial";
+  if (normalized.includes("hair")) return "Haircut";
+  return category;
 }
 
 function getQueueStatusLabel(status: QueueAvailability["status"]) {
@@ -274,7 +281,7 @@ export function SalonLanding() {
                   {trackedVisit.status === "ASSIGNED" ? "Called" : trackedVisit.status === "SKIPPED" ? "No show" : trackedVisit.status.replaceAll("_", " ")}
                 </span>
               </div>
-              <p className="queue-alert-token">Token #{String(trackedVisit.tokenNumber).padStart(3, "0")}</p>
+              <p className="queue-alert-token">Token #T-{String(trackedVisit.tokenNumber).padStart(3, "0")}</p>
               <p className="queue-alert-details">
                 {trackedVisit.queuePosition !== null ? `Position ${trackedVisit.queuePosition}` : "Position unavailable"}
                 {trackedVisit.customersAhead !== null ? ` · ${trackedVisit.customersAhead} ahead` : ""}
@@ -294,44 +301,47 @@ export function SalonLanding() {
           <section className="landing-status-grid" aria-label="Current salon status">
             <article className="landing-stat">
               <span className="stat-icon" aria-hidden="true">◷</span>
-              <span className="stat-label">Customers waiting</span>
-              <strong>{queue.waitingCount}</strong>
-              <small>customers</small>
+              <span className="stat-label">Today</span>
+              <strong>{today.close ? `Until ${today.close}` : today.label}</strong>
+              <small>{queue.acceptingEntries ? "Open now" : getQueueStatusLabel(queue.status)}</small>
             </article>
-            <article className="landing-stat">
+            <article className="landing-stat landing-hours-stat">
               <span className="stat-icon" aria-hidden="true">♙</span>
               <span className="stat-label">Active barbers</span>
               <strong>{queue.activeBarbers}</strong>
               <small>{barberAvailabilitySummary}</small>
               <small>{queue.totalBarbers ?? salon.totalBarbers ?? 0} registered</small>
             </article>
-            <article className="landing-stat landing-hours-stat">
-              <span className="stat-icon" aria-hidden="true">◷</span>
-              <span className="stat-label">Today</span>
-              <strong>{today.close ? `Until ${today.close}` : today.label}</strong>
-              {today.close ? <small>{today.label.split(" ")[0] === "Today" ? today.label : "Opening hours"}</small> : null}
+            <article className="landing-stat">
+              <span className="stat-icon" aria-hidden="true">♧</span>
+              <span className="stat-label">Customers in queue</span>
+              <strong>{queue.waitingCount}</strong>
+              <small>customers waiting</small>
             </article>
           </section>
-
-          <div className="landing-booking-dock">
-            <button
-              className="primary-button"
-              type="button"
-              disabled={(!activeTrackedVisit && !hasServices) || trackingCheckLoading || Boolean(trackingCheckError)}
-              onClick={() => activeTrackedVisit
-                ? navigate(`/s/${salonSlug}/queue`)
-                : navigate(`/s/${salonSlug}/services`)}
-            >
-              {activeTrackedVisit
-                ? "View My Queue"
-                : trackingCheckLoading
-                  ? "Checking My Queue…"
-                  : hasServices ? "Book Your Turn" : "No services available"}
-              <span aria-hidden="true">→</span>
-            </button>
-            {!queue.acceptingEntries ? <p role="status">{getQueueStatusMessage(queue.status)}</p> : null}
-          </div>
-
+          <section className="category-section" aria-label="Browse services">
+            {categories.length ? (
+              <div className="category-row">
+                {categories.slice(0, 3).map((category) => (
+                  <button
+                    className="category-button"
+                    type="button"
+                    key={category}
+                    onClick={() => navigate(`/s/${salonSlug}/services?category=${encodeURIComponent(category)}`)}
+                  >
+                    <span aria-hidden="true">{categoryIcon(category)}</span>
+                    {categoryLabel(category)}
+                  </button>
+                ))}
+                <button className="category-button more-category-button" type="button" onClick={() => navigate(`/s/${salonSlug}/services`)}>
+                  <span aria-hidden="true">···</span>
+                  More
+                </button>
+              </div>
+            ) : (
+              <p className="landing-empty">This salon has not added any active services yet.</p>
+            )}
+          </section>
           {salon.barbers.length > 0 ? (
             <section className="barber-availability-section" aria-label="Barber availability">
               <div className="section-heading">
@@ -359,33 +369,6 @@ export function SalonLanding() {
               </div>
             </section>
           ) : null}
-
-          <section className="category-section">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">SALON MENU</p>
-                <h2>Services</h2>
-              </div>
-              {services.length ? <span>{services.length} available</span> : null}
-            </div>
-            {categories.length ? (
-              <div className="category-row">
-                {categories.slice(0, 5).map((category) => (
-                  <button
-                    className="category-button"
-                    type="button"
-                    key={category}
-                    onClick={() => navigate(`/s/${salonSlug}/services?category=${encodeURIComponent(category)}`)}
-                  >
-                    <span aria-hidden="true">{categoryIcon(category)}</span>
-                    {category}
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="landing-empty">This salon has not added any active services yet.</p>
-            )}
-          </section>
 
           {services.length ? (
             <section className="landing-service-preview" aria-label="Popular salon services">
@@ -417,6 +400,24 @@ export function SalonLanding() {
             </section>
           ) : null}
 
+          <div className="landing-booking-dock">
+            <button
+              className="primary-button"
+              type="button"
+              disabled={(!activeTrackedVisit && !hasServices) || trackingCheckLoading || Boolean(trackingCheckError)}
+              onClick={() => activeTrackedVisit
+                ? navigate(`/s/${salonSlug}/queue`)
+                : navigate(`/s/${salonSlug}/services`)}
+            >
+              {activeTrackedVisit
+                ? "View My Queue"
+                : trackingCheckLoading
+                  ? "Checking My Queue…"
+                  : hasServices ? "Book Your Turn" : "No services available"}
+              <span aria-hidden="true">→</span>
+            </button>
+            {!queue.acceptingEntries ? <p role="status">{getQueueStatusMessage(queue.status)}</p> : null}
+          </div>
         </div>
       </div>
     </main>

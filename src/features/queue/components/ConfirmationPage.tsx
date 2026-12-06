@@ -9,6 +9,16 @@ import type { TrackingVisit } from "../../../types/api";
 import { isActiveVisitStatus } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
 
+function getExistingVisitStatus(status: TrackingVisit["status"]) {
+  return {
+    WAITING: "Waiting",
+    ASSIGNED: "Called",
+    IN_PROGRESS: "In service",
+    COMPLETED: "Completed",
+    SKIPPED: "No show",
+  }[status];
+}
+
 async function copyText(value: string) {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(value);
@@ -40,6 +50,7 @@ export function ConfirmationPage() {
   const [trackingSaveWarning, setTrackingSaveWarning] = useState("");
   const [existingVisitLoading, setExistingVisitLoading] = useState(false);
   const [existingVisitError, setExistingVisitError] = useState("");
+  const [existingVisit, setExistingVisit] = useState<TrackingVisit | null>(null);
   const [attempt, setAttempt] = useState(0);
   const submitted = useRef(false);
 
@@ -57,6 +68,7 @@ export function ConfirmationPage() {
       phone: journey.phone,
       notes: journey.notes || undefined,
       serviceIds: journey.selectedIds,
+      notificationConsent: { webPush: false, whatsapp: journey.whatsappConsent, sms: false },
     }, journey.joinIdempotencyKey)
       .then((result) => journey.setConfirmation(result))
       .catch((caught) => setError(caught instanceof ApiError
@@ -74,7 +86,7 @@ export function ConfirmationPage() {
       .then(({ visit }) => {
         if (!active) return;
         if (visit && isActiveVisitStatus(visit.status)) {
-          navigate(`/s/${salonSlug}/queue`, { replace: true });
+          setExistingVisit(visit);
           return;
         }
         setExistingVisitError("This browser session could not securely retrieve the active booking. Return to the salon or contact the salon for help.");
@@ -141,15 +153,51 @@ export function ConfirmationPage() {
             <section className="active-booking-content">
               <p className="eyebrow">CURRENT BOOKING</p>
               <h1>{existingVisitLoading ? "Finding your current booking" : "You’re already in the queue"}</h1>
-              <p>
-                {existingVisitLoading
-                  ? "Retrieving your active visit securely…"
-                  : existingVisitError || "Opening your active booking…"}
-              </p>
+              <p>{existingVisitLoading
+                ? "Retrieving your active visit securely…"
+                : "Follow your current booking below. You can book again once this visit is finished."}</p>
               {existingVisitError ? (
                 <p className="queue-availability-note" role="alert">
-                  Your current browser session could not verify the active booking. Return to the salon or contact the salon for help.
+                  {existingVisitError} Return to the salon or contact the salon for help.
                 </p>
+              ) : null}
+              {existingVisit ? (
+                <section className="existing-visit-summary" aria-label="Existing active booking">
+                  <div className="existing-visit-salon">
+                    <span>Salon</span>
+                    <strong>{existingVisit.salon?.name ?? "Salon"}</strong>
+                  </div>
+                  <span className={`tracking-status status-${existingVisit.status.toLowerCase()}`}>
+                    {getExistingVisitStatus(existingVisit.status)}
+                  </span>
+                  <div className="existing-visit-token">
+                    <span>Queue token</span>
+                    <strong>#T-{String(existingVisit.tokenNumber).padStart(3, "0")}</strong>
+                  </div>
+                  <div className="existing-visit-metrics">
+                    <div>
+                      <span>Position</span>
+                      <strong>{existingVisit.queuePosition ?? "Unavailable"}</strong>
+                      {existingVisit.customersAhead !== null ? (
+                        <span>{existingVisit.customersAhead} {existingVisit.customersAhead === 1 ? "customer" : "customers"} ahead</span>
+                      ) : null}
+                    </div>
+                    <div>
+                      <span>Estimated wait</span>
+                      <strong>{existingVisit.waitEstimateAvailable
+                        ? existingVisit.estimatedWait.minMinutes === existingVisit.estimatedWait.maxMinutes
+                          ? `${existingVisit.estimatedWait.minMinutes} mins`
+                          : `${existingVisit.estimatedWait.minMinutes}–${existingVisit.estimatedWait.maxMinutes} mins`
+                        : "Unavailable"}</strong>
+                    </div>
+                  </div>
+                  {existingVisit.assignedBarber ? (
+                    <p className="existing-visit-services">With {existingVisit.assignedBarber.name || "your barber"}</p>
+                  ) : null}
+                  {existingVisit.services.length ? (
+                    <p className="existing-visit-services">{existingVisit.services.join(" · ")}</p>
+                  ) : null}
+                </section>
               ) : null}
               {existingVisitError ? null : (
                 <button className="primary-button" type="button" onClick={() => navigate(`/s/${salonSlug}/queue`)}>
@@ -182,6 +230,7 @@ export function ConfirmationPage() {
   const waitUnavailable = tracking?.waitEstimateAvailable === false;
   const wait = tracking?.estimatedWait ?? confirmation.visit.estimatedWait;
   const trackingUrl = new URL(`/q/${encodeURIComponent(confirmation.trackingToken)}`, window.location.origin).toString();
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`Track my Thryve queue: ${trackingUrl}`)}`;
   const positionLabel = tracking?.queuePosition !== null && tracking?.queuePosition !== undefined
     ? tracking.queuePosition
     : tracking?.status === "ASSIGNED" || tracking?.status === "IN_PROGRESS"
@@ -217,15 +266,19 @@ export function ConfirmationPage() {
   return (
     <main className="screen confirmation-screen">
       <div className="phone-shell confirmation-shell">
-        <AppHeader salonSlug={salonSlug} title="Booking confirmed" />
+        <AppHeader salonSlug={salonSlug} />
         <div className="confirmation-content">
-          <div className="success-mark" aria-hidden="true">✓</div>
-          <p className="eyebrow">QUEUE ENTRY CONFIRMED</p>
-          <h1>You’re in the queue</h1>
-          <p>Your queue entry has been accepted by the salon.</p>
+        <div className="ticket-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="M6 4h12a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6V6a2 2 0 0 1 2-2Z" />
+            <path d="M12 7v2m0 2v2m0 2v2" />
+          </svg>
+        </div>
+          <h1>You’re in the Queue!</h1>
+          <p>Your token has been generated successfully.</p>
           <div className="token-card">
             <span>Your token</span>
-            <strong>#{String(confirmation.visit.tokenNumber).padStart(3, "0")}</strong>
+            <strong>#T-{String(confirmation.visit.tokenNumber).padStart(3, "0")}</strong>
           </div>
           <div className="confirmation-stats">
             <div>
@@ -252,8 +305,11 @@ export function ConfirmationPage() {
             </div>
           ) : null}
           {trackingSaveWarning ? <p className="tracking-update-note" role="status">{trackingSaveWarning}</p> : null}
-          <button className="secondary-button" type="button" onClick={share}>↗ Share Tracking Link</button>
+          <button className="secondary-button share-tracking-button" type="button" onClick={share}>↗ Share Tracking Link</button>
           {shareMessage ? <p className="share-feedback" role="status">{shareMessage}</p> : null}
+          <a className="secondary-button whatsapp-share-button" href={whatsappUrl} target="_blank" rel="noreferrer">
+            <span aria-hidden="true">◉</span> Share on WhatsApp
+          </a>
           <button className="primary-button" type="button" onClick={() => navigate(`/q/${encodeURIComponent(confirmation.trackingToken)}`)}>
             View My Queue <span aria-hidden="true">→</span>
           </button>

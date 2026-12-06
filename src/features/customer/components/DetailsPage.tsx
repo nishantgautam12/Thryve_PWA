@@ -131,7 +131,6 @@ export function DetailsPage() {
   }, [salonSlug, refresh]);
 
   const selectedServices = services.filter((service) => journey.selectedIds.includes(service.id));
-  const selectionTotal = selectedServices.reduce((total, service) => total + service.price, 0);
 
   function updateCustomerDetails(next: { customerName?: string; phone?: string; notes?: string }) {
     const updated = {
@@ -173,38 +172,12 @@ export function DetailsPage() {
   return (
     <main className="screen details-screen">
       <div className="phone-shell details-shell">
-        <AppHeader backTo={`/s/${salonSlug}/services`} salonSlug={salonSlug} title="Your details" />
+        <AppHeader backTo={`/s/${salonSlug}/services`} salonSlug={salonSlug} />
         <form className="details-form" onSubmit={submit} noValidate>
           <div className="page-heading">
-            <h1>Join the queue</h1>
-            <p>Confirm your service selection and contact details.</p>
+            <h1>Your Details</h1>
+            <p>We’ll use this to manage your queue.</p>
           </div>
-          <section className="selection-review" aria-label="Selected services">
-            <div className="section-heading">
-              <h2>Your selection</h2>
-              <button type="button" className="inline-link" onClick={() => navigate(`/s/${salonSlug}/services`)}>Edit</button>
-            </div>
-            {servicesLoading ? <p>Verifying selected services…</p> : null}
-            {servicesError ? (
-              <p role="alert" className="selection-error">
-                {servicesError.message}{" "}
-                <button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry</button>
-              </p>
-            ) : null}
-            {!servicesLoading && !servicesError && selectedServices.map((service) => (
-              <div className="review-service" key={service.id}>
-                <span>{service.name} · {service.estimatedDuration} min</span>
-                <strong>₹{service.price}</strong>
-              </div>
-            ))}
-            {!servicesLoading && !servicesError && selectedServices.length !== journey.selectedIds.length ? (
-              <p role="alert" className="selection-error">A selected service is no longer available. Return to services and choose again.</p>
-            ) : null}
-            {!servicesLoading && !servicesError && selectedServices.length === 0 ? (
-              <p className="empty-selection">No services selected yet.</p>
-            ) : null}
-            <div className="review-total"><span>Total</span><strong>₹{selectionTotal}</strong></div>
-          </section>
           {existingQueueCheck ? <p className="queue-availability-note">Checking your current queue entry…</p> : null}
           {existingQueueError ? (
             <p className="queue-availability-note selection-error" role="alert">
@@ -264,8 +237,17 @@ export function DetailsPage() {
             </div>
             {errors.phone ? <small id="phone-error" role="alert">{errors.phone}</small> : null}
           </label>
+          <label className="whatsapp-consent">
+            <input
+              type="checkbox"
+              checked={journey.whatsappConsent}
+              onChange={(event) => journey.setWhatsappConsent(event.target.checked)}
+            />
+            <span className="whatsapp-mark" aria-hidden="true">◉</span>
+            <span>Get queue updates on WhatsApp</span>
+          </label>
           <label className="notes-field">
-            <span>Notes <em>Optional</em></span>
+            <span>Notes <em>(Optional)</em></span>
             <textarea
               value={notes}
               onChange={(event) => updateCustomerDetails({ notes: event.target.value })}
@@ -277,26 +259,28 @@ export function DetailsPage() {
           </label>
           <div className="privacy-note">
             <span aria-hidden="true">ⓘ</span>
-            <p>No OTP verification step is used for this queue entry. Your number is shared with the salon for this visit.</p>
+            <p>No OTP needed. We’ll use your number only for queue updates.</p>
           </div>
-          <button
-            className="primary-button details-action"
-            type="submit"
-            disabled={
-              servicesLoading ||
-              existingQueueCheck ||
-              Boolean(existingQueueError) ||
-              !!servicesError ||
-              queueLoading ||
-              !!queueError ||
-              !queueAvailability?.acceptingEntries ||
-              selectedServices.length !== journey.selectedIds.length ||
-              !selectedServices.length
-            }
-          >
-            {queueLoading ? "Checking availability…" : getQueueButtonLabel(queueAvailability?.status)}
-            <span aria-hidden="true">→</span>
-          </button>
+          <div className="details-action-dock">
+            <button
+              className="primary-button details-action"
+              type="submit"
+              disabled={
+                servicesLoading ||
+                existingQueueCheck ||
+                Boolean(existingQueueError) ||
+                !!servicesError ||
+                queueLoading ||
+                !!queueError ||
+                !queueAvailability?.acceptingEntries ||
+                selectedServices.length !== journey.selectedIds.length ||
+                !selectedServices.length
+              }
+            >
+              {queueLoading ? "Checking availability…" : getQueueButtonLabel(queueAvailability?.status)}
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
         </form>
       </div>
     </main>
