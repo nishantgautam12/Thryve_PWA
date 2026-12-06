@@ -1,0 +1,36 @@
+import { BrowserRouter, Outlet, Route, Routes, useParams } from "react-router-dom";
+import { JourneyProvider } from "../providers/JourneyProvider";
+import { SalonLanding } from "../../features/salon/components/SalonLanding";
+import { ServicesPage } from "../../features/services/components/ServicesPage";
+import { DetailsPage } from "../../features/customer/components/DetailsPage";
+import { ConfirmationPage } from "../../features/queue/components/ConfirmationPage";
+import { TrackingPage } from "../../features/queue/components/TrackingPage";
+import { FeedbackState } from "../../components/feedback/FeedbackState";
+
+export function SalonJourneyLayout() {
+  const { salonSlug = "" } = useParams();
+  return (
+    <JourneyProvider key={salonSlug} salonKey={salonSlug}>
+      <Outlet />
+    </JourneyProvider>
+  );
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<FeedbackState title="Open a salon link" message="Use the QR code or shared Thryve link for your salon to join its queue." />} />
+        <Route path="/s/:salonSlug" element={<SalonJourneyLayout />}>
+          <Route index element={<SalonLanding />} />
+          <Route path="services" element={<ServicesPage />} />
+          <Route path="details" element={<DetailsPage />} />
+          <Route path="confirmation" element={<ConfirmationPage />} />
+          <Route path="queue" element={<TrackingPage />} />
+        </Route>
+        <Route path="/q/:trackingToken" element={<TrackingPage />} />
+        <Route path="*" element={<FeedbackState title="Page not found" message="This Thryve link doesn’t match a customer page." />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}
