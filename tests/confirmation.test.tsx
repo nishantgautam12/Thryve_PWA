@@ -121,7 +121,7 @@ describe("queue confirmation", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("heading", { name: "You’re already in the queue" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "You're already in the queue" })).toBeInTheDocument();
     expect(await screen.findByText("Test Salon")).toBeInTheDocument();
     expect(screen.getByText("#T-023")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();

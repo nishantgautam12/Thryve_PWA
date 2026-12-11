@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
 import { useJourney } from "../../../app/providers/JourneyProvider";
@@ -151,18 +152,18 @@ export function ConfirmationPage() {
           <div className="phone-shell conflict-shell">
             <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Current booking" />
             <section className="active-booking-content">
-              <p className="eyebrow">CURRENT BOOKING</p>
-              <h1>{existingVisitLoading ? "Finding your current booking" : "You’re already in the queue"}</h1>
-              <p>{existingVisitLoading
+              <motion.p className="eyebrow" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>CURRENT BOOKING</motion.p>
+              <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>{existingVisitLoading ? "Finding your current booking" : "You're already in the queue"}</motion.h1>
+              <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>{existingVisitLoading
                 ? "Retrieving your active visit securely…"
-                : "Follow your current booking below. You can book again once this visit is finished."}</p>
+                : "Follow your current booking below. You can book again once this visit is finished."}</motion.p>
               {existingVisitError ? (
-                <p className="queue-availability-note" role="alert">
+                <motion.p className="queue-availability-note" role="alert" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
                   {existingVisitError} Return to the salon or contact the salon for help.
-                </p>
+                </motion.p>
               ) : null}
               {existingVisit ? (
-                <section className="existing-visit-summary" aria-label="Existing active booking">
+                <motion.section className="existing-visit-summary" aria-label="Existing active booking" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
                   <div className="existing-visit-salon">
                     <span>Salon</span>
                     <strong>{existingVisit.salon?.name ?? "Salon"}</strong>
@@ -197,16 +198,14 @@ export function ConfirmationPage() {
                   {existingVisit.services.length ? (
                     <p className="existing-visit-services">{existingVisit.services.join(" · ")}</p>
                   ) : null}
-                </section>
+                </motion.section>
               ) : null}
               {existingVisitError ? null : (
-                <button className="primary-button" type="button" onClick={() => navigate(`/s/${salonSlug}/queue`)}>
+                <motion.button className="primary-button full-width" type="button" onClick={() => navigate(`/s/${salonSlug}/queue`)} whileHover={{ boxShadow: "0 8px 24px rgba(90,125,110,0.3)" }} whileTap={{ scale: 0.98 }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
                   View My Queue <span aria-hidden="true">→</span>
-                </button>
+                </motion.button>
               )}
-              <button className="secondary-button" type="button" onClick={() => navigate(`/s/${salonSlug}`)}>
-                Back to Salon
-              </button>
+              <motion.button className="secondary-button full-width" type="button" onClick={() => navigate(`/s/${salonSlug}`)} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>Back to Salon</motion.button>
             </section>
           </div>
         </main>
@@ -254,7 +253,7 @@ export function ConfirmationPage() {
       await copyText(trackingUrl);
       setShareMessage("Tracking link copied.");
     } catch {
-      setShareMessage("Couldn’t copy the link. Open the tracking page and copy its address.");
+      setShareMessage("Couldn't copy the link. Open the tracking page and copy its address.");
     }
   }
 
@@ -267,20 +266,20 @@ export function ConfirmationPage() {
     <main className="screen confirmation-screen">
       <div className="phone-shell confirmation-shell">
         <AppHeader salonSlug={salonSlug} />
-        <div className="confirmation-content">
-        <div className="ticket-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none">
-            <path d="M6 4h12a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6V6a2 2 0 0 1 2-2Z" />
-            <path d="M12 7v2m0 2v2m0 2v2" />
-          </svg>
-        </div>
-          <h1>You’re in the Queue!</h1>
-          <p>Your token has been generated successfully.</p>
-          <div className="token-card">
+        <motion.div className="confirmation-content" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+          <motion.div className="ticket-mark" aria-hidden="true" initial={{ scale: 0.5, rotate: -180 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 200, damping: 15, delay: 0.2 }}>
+            <svg viewBox="0 0 24 24" fill="none">
+              <path d="M6 4h12a2 2 0 0 1 2 2v3a3 3 0 0 0 0 6v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-3a3 3 0 0 0 0-6V6a2 2 0 0 1 2-2Z" />
+              <path d="M12 7v2m0 2v2m0 2v2" />
+            </svg>
+          </motion.div>
+          <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>You're in the Queue!</motion.h1>
+          <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>Your token has been generated successfully.</motion.p>
+          <motion.div className="token-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
             <span>Your token</span>
             <strong>#T-{String(confirmation.visit.tokenNumber).padStart(3, "0")}</strong>
-          </div>
-          <div className="confirmation-stats">
+          </motion.div>
+          <motion.div className="confirmation-stats" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
             <div>
               <span aria-hidden="true">♙</span>
               <p>Position</p>
@@ -297,24 +296,24 @@ export function ConfirmationPage() {
                   : `${wait.minMinutes}–${wait.maxMinutes} mins`}
               </strong>
             </div>
-          </div>
+          </motion.div>
           {trackingError ? (
-            <div className="tracking-update-note" role="status">
+            <motion.div className="tracking-update-note" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
               <span>{trackingError}</span>
               <button type="button" onClick={() => setTrackingRefresh((value) => value + 1)}>Retry</button>
-            </div>
+            </motion.div>
           ) : null}
-          {trackingSaveWarning ? <p className="tracking-update-note" role="status">{trackingSaveWarning}</p> : null}
-          <button className="secondary-button share-tracking-button" type="button" onClick={share}>↗ Share Tracking Link</button>
-          {shareMessage ? <p className="share-feedback" role="status">{shareMessage}</p> : null}
-          <a className="secondary-button whatsapp-share-button" href={whatsappUrl} target="_blank" rel="noreferrer">
+          {trackingSaveWarning ? <motion.p className="tracking-update-note" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>{trackingSaveWarning}</motion.p> : null}
+          <motion.button className="secondary-button share-tracking-button full-width" type="button" onClick={share} whileHover={{ background: "var(--color-secondary-light)", borderColor: "var(--color-secondary)" }} whileTap={{ scale: 0.98 }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>↗ Share Tracking Link</motion.button>
+          {shareMessage ? <motion.p className="share-feedback" role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{shareMessage}</motion.p> : null}
+          <motion.a className="secondary-button whatsapp-share-button full-width" href={whatsappUrl} target="_blank" rel="noreferrer" whileHover={{ background: "var(--color-success-light)", borderColor: "var(--color-success)" }} whileTap={{ scale: 0.98 }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }}>
             <span aria-hidden="true">◉</span> Share on WhatsApp
-          </a>
-          <button className="primary-button" type="button" onClick={() => navigate(`/q/${encodeURIComponent(confirmation.trackingToken)}`)}>
+          </motion.a>
+          <motion.button className="primary-button full-width" type="button" onClick={() => navigate(`/q/${encodeURIComponent(confirmation.trackingToken)}`)} whileHover={{ boxShadow: "0 8px 24px rgba(90,125,110,0.3)" }} whileTap={{ scale: 0.98 }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
             View My Queue <span aria-hidden="true">→</span>
-          </button>
-          <button className="text-button" type="button" onClick={backToSalon}>⌂ Back to Salon</button>
-        </div>
+          </motion.button>
+          <motion.button className="text-button full-width" type="button" onClick={backToSalon} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65 }}>⌂ Back to Salon</motion.button>
+        </motion.div>
       </div>
     </main>
   );

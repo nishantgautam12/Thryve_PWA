@@ -49,7 +49,7 @@ describe("customer service selection", () => {
 
     await user.click(screen.getByRole("button", { name: "Hair" }));
     expect(screen.getByRole("button", { name: /Classic Cut/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Beard Tidy/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Beard Tidy/ })).not.toBeInTheDocument());
     expect(screen.getByText("2 Services Selected")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Continue/ }));

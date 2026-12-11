@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { useJourney } from "../../../app/providers/JourneyProvider";
 import { servicesApi } from "../../services/api/services.api";
@@ -174,31 +175,50 @@ export function DetailsPage() {
       <div className="phone-shell details-shell">
         <AppHeader backTo={`/s/${salonSlug}/services`} salonSlug={salonSlug} />
         <form className="details-form" onSubmit={submit} noValidate>
-          <div className="page-heading">
+          <motion.div className="page-heading" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
             <h1>Your Details</h1>
-            <p>We’ll use this to manage your queue.</p>
-          </div>
-          {existingQueueCheck ? <p className="queue-availability-note">Checking your current queue entry…</p> : null}
-          {existingQueueError ? (
-            <p className="queue-availability-note selection-error" role="alert">
-              {existingQueueError}{" "}
-              <button type="button" onClick={() => {
-                setExistingQueueError("");
-                setExistingQueueRefresh((value) => value + 1);
-              }}>Retry</button>
-            </p>
+            <p>We'll use this to manage your queue.</p>
+          </motion.div>
+
+          <motion.div className="selection-review" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.1 }}>
+            <div className="section-heading" style={{ alignItems: "center", marginBottom: "var(--space-sm)" }}>
+              <h2 style={{ fontSize: "14px" }}>Your Selection</h2>
+            </div>
+            {selectedServices.map((service, index) => (
+              <motion.div className="review-service" key={service.id} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3, delay: 0.1 + index * 0.05 }}>
+                <span>{service.name}</span>
+                <strong>₹{service.price}</strong>
+              </motion.div>
+            ))}
+            <motion.div className="review-total" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.2 }}>
+              <span>Total</span>
+              <strong>₹{selectedServices.reduce((sum, s) => sum + s.price, 0)}</strong>
+            </motion.div>
+          </motion.div>
+
+          {existingQueueCheck ? (
+            <motion.p className="queue-availability-note" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>Checking your current queue entry…</motion.p>
           ) : null}
-          {queueLoading ? <p className="queue-availability-note">Checking whether the salon is accepting queue entries…</p> : null}
+          {existingQueueError ? (
+            <motion.p className="queue-availability-note selection-error" role="alert" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
+              {existingQueueError}{" "}
+              <button type="button" onClick={() => { setExistingQueueError(""); setExistingQueueRefresh((v) => v + 1); }}>Retry</button>
+            </motion.p>
+          ) : null}
+          {queueLoading ? (
+            <motion.p className="queue-availability-note" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>Checking whether the salon is accepting queue entries…</motion.p>
+          ) : null}
           {queueError ? (
-            <p role="alert" className="queue-availability-note selection-error">
+            <motion.p role="alert" className="queue-availability-note selection-error" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
               {queueError.message}{" "}
-              <button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry</button>
-            </p>
+              <button type="button" onClick={() => setRefresh((v) => v + 1)}>Retry</button>
+            </motion.p>
           ) : null}
           {queueAvailability && !queueAvailability.acceptingEntries ? (
-            <p role="status" className="queue-availability-note queue-closed-note">{getQueueStatusMessage(queueAvailability)}</p>
+            <motion.p role="status" className="queue-availability-note queue-closed-note" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>{getQueueStatusMessage(queueAvailability)}</motion.p>
           ) : null}
-          <label>
+
+          <motion.label initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.2 }}>
             <span>Full Name <b>*</b></span>
             <div className={`input-wrap ${errors.name ? "error" : ""}`}>
               <span aria-hidden="true">♙</span>
@@ -216,8 +236,9 @@ export function DetailsPage() {
               />
             </div>
             {errors.name ? <small id="name-error" role="alert">{errors.name}</small> : null}
-          </label>
-          <label>
+          </motion.label>
+
+          <motion.label initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.25 }}>
             <span>Mobile Number <b>*</b></span>
             <div className={`input-wrap ${errors.phone ? "error" : ""}`}>
               <span aria-hidden="true">☎</span>
@@ -236,34 +257,40 @@ export function DetailsPage() {
               />
             </div>
             {errors.phone ? <small id="phone-error" role="alert">{errors.phone}</small> : null}
-          </label>
-          <label className="whatsapp-consent">
+          </motion.label>
+
+          <motion.label className="whatsapp-consent" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.3 }}>
             <input
               type="checkbox"
+              className="toggle"
               checked={journey.whatsappConsent}
               onChange={(event) => journey.setWhatsappConsent(event.target.checked)}
+              id="whatsapp-consent"
             />
             <span className="whatsapp-mark" aria-hidden="true">◉</span>
             <span>Get queue updates on WhatsApp</span>
-          </label>
-          <label className="notes-field">
+          </motion.label>
+
+          <motion.label className="notes-field" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.35 }}>
             <span>Notes <em>(Optional)</em></span>
             <textarea
               value={notes}
               onChange={(event) => updateCustomerDetails({ notes: event.target.value })}
-              placeholder="Anything you’d like us to know?"
+              placeholder="Anything you'd like us to know?"
               maxLength={500}
               rows={3}
             />
             <small>{notes.length}/500</small>
-          </label>
-          <div className="privacy-note">
+          </motion.label>
+
+          <motion.div className="privacy-note" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.4 }}>
             <span aria-hidden="true">ⓘ</span>
-            <p>No OTP needed. We’ll use your number only for queue updates.</p>
-          </div>
-          <div className="details-action-dock">
-            <button
-              className="primary-button details-action"
+            <p>No OTP needed. We'll use your number only for queue updates.</p>
+          </motion.div>
+
+          <motion.div className="details-action-dock" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.45 }}>
+            <motion.button
+              className="primary-button details-action full-width"
               type="submit"
               disabled={
                 servicesLoading ||
@@ -276,11 +303,13 @@ export function DetailsPage() {
                 selectedServices.length !== journey.selectedIds.length ||
                 !selectedServices.length
               }
+              whileHover={{ boxShadow: "0 8px 24px rgba(90,125,110,0.3)" }}
+              whileTap={{ scale: 0.98 }}
             >
               {queueLoading ? "Checking availability…" : getQueueButtonLabel(queueAvailability?.status)}
               <span aria-hidden="true">→</span>
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
         </form>
       </div>
     </main>

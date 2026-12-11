@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
 import { io } from "socket.io-client";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
@@ -13,10 +14,10 @@ function formatTime(value: string, timeZone?: string) {
   return Number.isNaN(date.getTime())
     ? null
     : new Intl.DateTimeFormat(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-      ...(timeZone ? { timeZone } : {}),
-    }).format(date);
+        dateStyle: "medium",
+        timeStyle: "short",
+        ...(timeZone ? { timeZone } : {}),
+      }).format(date);
 }
 
 function stageClass(step: "joined" | "waiting" | "service", status: TrackingVisit["status"]) {
@@ -33,6 +34,8 @@ function stageClass(step: "joined" | "waiting" | "service", status: TrackingVisi
   if (stageIndex < currentStage) return "complete";
   return stageIndex === currentStage ? "current" : "";
 }
+
+const QUEUE_HERO_IMAGE = "https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=1400&q=80";
 
 export function TrackingPage() {
   const { trackingToken = "", salonSlug = "" } = useParams();
@@ -52,13 +55,13 @@ export function TrackingPage() {
     setRefreshing(true);
     const request = isMyQueueRoute
       ? queueApi.myQueue(salonSlug).then(({ visit: currentVisit }) => {
-        if (active) setQueueNotFound(!currentVisit);
-        return currentVisit ? { visit: currentVisit } : null;
-      })
+          if (active) setQueueNotFound(!currentVisit);
+          return currentVisit ? { visit: currentVisit } : null;
+        })
       : queueApi.track(trackingToken).then((result) => {
-        if (active) setQueueNotFound(false);
-        return result;
-      });
+          if (active) setQueueNotFound(false);
+          return result;
+        });
     request
       .then((result) => {
         if (!active || !result) return;
@@ -137,13 +140,13 @@ export function TrackingPage() {
         <div className="phone-shell tracking-shell">
           <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="My Queue" />
           <section className="tracking-body queue-empty-state">
-            <p className="eyebrow">MY QUEUE</p>
-            <h1>No active booking</h1>
-            <p>You don’t have an active queue entry at this salon. Browse the services to book your turn.</p>
-            <button className="primary-button" type="button" onClick={() => navigate(`/s/${salonSlug}/services`)}>
+            <motion.p className="eyebrow" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>MY QUEUE</motion.p>
+            <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>No active booking</motion.h1>
+            <motion.p initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>You don't have an active queue entry at this salon. Browse the services to book your turn.</motion.p>
+            <motion.button className="primary-button full-width" type="button" onClick={() => navigate(`/s/${salonSlug}/services`)} whileHover={{ boxShadow: "0 8px 24px rgba(90,125,110,0.3)" }} whileTap={{ scale: 0.98 }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
               Browse services <span aria-hidden="true">→</span>
-            </button>
-            <button className="text-button" type="button" onClick={() => navigate(`/s/${salonSlug}`)}>Back to Salon</button>
+            </motion.button>
+            <motion.button className="text-button full-width" type="button" onClick={() => navigate(`/s/${salonSlug}`)} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}>Back to Salon</motion.button>
           </section>
         </div>
       </main>
@@ -154,7 +157,7 @@ export function TrackingPage() {
     const missingSalon = isMyQueueRoute && error?.status === 404;
     return (
       <FeedbackState
-        title={invalid ? "Tracking link is no longer active" : missingSalon ? "Salon not found" : "Couldn’t load your queue"}
+        title={invalid ? "Tracking link is no longer active" : missingSalon ? "Salon not found" : "Couldn't load your queue"}
         message={invalid
           ? "This tracking link is invalid or has been replaced. Contact the salon if you need help."
           : error?.message ?? "Unable to load your queue."}
@@ -184,9 +187,9 @@ export function TrackingPage() {
     ? Math.max(0, Math.ceil((new Date(visit.expectedCompletionAt).getTime() - Date.now()) / 60_000))
     : null;
   const steps = [
-    { key: "joined" as const, label: "Joined" },
-    { key: "waiting" as const, label: "In Queue" },
-    { key: "service" as const, label: "Service" },
+    { key: "joined" as const, label: "Joined", icon: "✓" },
+    { key: "waiting" as const, label: "In Queue", icon: "⌁" },
+    { key: "service" as const, label: "Service", icon: "✂" },
   ];
   const shareToken = trackingToken || (salonSlug ? getTrackingToken(salonSlug) : null);
   const trackingUrl = shareToken
@@ -225,7 +228,7 @@ export function TrackingPage() {
       }
       setShareMessage("Tracking link copied.");
     } catch {
-      setShareMessage("Couldn’t share the tracking link. Please try again.");
+      setShareMessage("Couldn't share the tracking link. Please try again.");
     }
   }
 
@@ -236,96 +239,134 @@ export function TrackingPage() {
           backTo={visit.salon ? `/s/${visit.salon.slug}` : undefined}
           salonSlug={visit.salon?.slug ?? salonSlug}
         />
-        <section
+        <motion.section
           className="queue-overview"
           style={{
-            backgroundImage: 'linear-gradient(180deg, rgba(28,26,43,.12) 5%, rgba(28,26,43,.88) 100%), url("https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=1400&q=85")',
+            backgroundImage: `linear-gradient(180deg, rgba(44,44,46,0.12) 5%, rgba(44,44,46,0.88) 100%), url("${QUEUE_HERO_IMAGE}")`,
           }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.4 }}
         >
-          <div className="tracking-salon">
-            {visit.salon?.logoUrl ? <img src={visit.salon.logoUrl} alt="" /> : <span className="salon-monogram" aria-hidden="true">{(visit.salon?.name ?? "T").trim().charAt(0).toUpperCase()}</span>}
+          <motion.div className="tracking-salon" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+            {visit.salon?.logoUrl ? <img src={visit.salon.logoUrl} alt="" loading="lazy" /> : <span className="salon-monogram" aria-hidden="true">{(visit.salon?.name ?? "T").trim().charAt(0).toUpperCase()}</span>}
             <div>
               <p>YOUR SALON</p>
               <strong>{visit.salon?.name ?? "Thryve Salon"}</strong>
             </div>
-          </div>
-          <div className="queue-overview-details">
+          </motion.div>
+          <motion.div className="queue-overview-details" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
             <div>
               <span className="tracking-status status-indicator">
-                <i aria-hidden="true" />
+                <motion.i
+                  initial={{ scale: 0 }}
+                  animate={{ scale: visit.status === "WAITING" || visit.status === "ASSIGNED" ? 1 : 0 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 20 }}
+                  style={{ animation: visit.status === "WAITING" || visit.status === "ASSIGNED" ? "pulse 1.5s ease-in-out infinite" : "none" }}
+                />
                 {statusLabel}
               </span>
               <p>Queue token</p>
-              <h1>#T-{String(visit.tokenNumber).padStart(3, "0")}</h1>
+              <motion.h1 initial={{ scale: 0.8 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 200, damping: 15 }}>#T-{String(visit.tokenNumber).padStart(3, "0")}</motion.h1>
             </div>
-            {visit.assignedBarber ? <p className="queue-overview-barber">With {visit.assignedBarber.name || "your barber"}</p> : null}
-          </div>
-        </section>
+            {visit.assignedBarber ? <motion.p className="queue-overview-barber" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>With {visit.assignedBarber.name || "your barber"}</motion.p> : null}
+          </motion.div>
+        </motion.section>
 
-        <div className="tracking-body">
-          <div className="tracking-stats">
+        <motion.div className="tracking-body" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4, delay: 0.1 }}>
+          <motion.div className="tracking-stats" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
             <div>
               <p>Current position</p>
-              <strong>{visit.queuePosition ?? "—"}</strong>
+              <AnimatePresence mode="wait">
+                <motion.strong
+                  key={visit.queuePosition ?? "unavailable"}
+                  initial={{ y: 20, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: -20, opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  {visit.queuePosition ?? "—"}
+                </motion.strong>
+              </AnimatePresence>
               {visit.customersAhead !== null ? (
-                <small>{visit.customersAhead} {visit.customersAhead === 1 ? "customer" : "customers"} ahead</small>
+                <motion.small initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+                  {visit.customersAhead} {visit.customersAhead === 1 ? "customer" : "customers"} ahead
+                </motion.small>
               ) : null}
             </div>
             <div>
               <p>{activeWait ? "Estimated wait" : "Queue status"}</p>
-              <strong>
-                {activeWait && !visit.waitEstimateAvailable
-                  ? "Unavailable"
-                  : activeWait
-                  ? wait.minMinutes === wait.maxMinutes
-                    ? `${wait.minMinutes} mins`
-                    : `${wait.minMinutes}–${wait.maxMinutes} mins`
-                  : statusLabel}
-              </strong>
+              <AnimatePresence mode="wait">
+                <motion.strong
+                  key={activeWait ? `${wait.minMinutes}-${wait.maxMinutes}` : statusLabel}
+                  initial={{ y: 20, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  exit={{ y: -20, opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  {activeWait && !visit.waitEstimateAvailable
+                    ? "Unavailable"
+                    : activeWait
+                    ? wait.minMinutes === wait.maxMinutes
+                      ? `${wait.minMinutes} mins`
+                      : `${wait.minMinutes}–${wait.maxMinutes} mins`
+                    : statusLabel}
+                </motion.strong>
+              </AnimatePresence>
             </div>
-          </div>
+          </motion.div>
 
-          <div className="timeline" aria-label="Queue progress">
+          <motion.div className="timeline" aria-label="Queue progress" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
             {steps.map((step, index) => {
               const stage = stageClass(step.key, visit.status);
               return (
-                <div className={stage} key={step.key}>
-                  <span>{stage === "complete" ? "✓" : index + 1}</span>
+                <motion.div
+                  className={stage}
+                  key={step.key}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.05 * index }}
+                >
+                  <span>{stage === "complete" ? step.icon : index + 1}</span>
                   <strong>{step.label}</strong>
-                </div>
+                </motion.div>
               );
             })}
-          </div>
+          </motion.div>
 
           {visit.assignedBarber ? (
-            <section className="tracking-barber">
+            <motion.section className="tracking-barber" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
               {visit.assignedBarber.profileImageUrl
-                ? <img src={visit.assignedBarber.profileImageUrl} alt="" />
+                ? <img src={visit.assignedBarber.profileImageUrl} alt="" loading="lazy" />
                 : <span aria-hidden="true">{visit.assignedBarber.name?.trim().charAt(0) || "B"}</span>}
               <div><small>ASSIGNED BARBER</small><strong>{visit.assignedBarber.name || "Assigned barber"}</strong></div>
               <span className="tracking-barber-arrow" aria-hidden="true">›</span>
-            </section>
+            </motion.section>
           ) : null}
           {visit.services.length ? (
-            <section className="tracking-services">
+            <motion.section className="tracking-services" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 }}>
               <h2>Your services</h2>
               <p>{visit.services.join(" · ")}</p>
-            </section>
+            </motion.section>
           ) : null}
 
           {visit.status === "SKIPPED" ? (
-            <div className="queue-alert skipped-alert" role="status">
+            <motion.div className="queue-alert skipped-alert" role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
               This visit was marked as a no-show. Contact the salon if you need help.
-            </div>
+            </motion.div>
           ) : visit.status === "COMPLETED" ? (
-            <div className="queue-alert completed-alert" role="status">Your visit is complete. Thank you for choosing {visit.salon?.name ?? "this salon"}.</div>
+            <motion.div className="queue-alert completed-alert" role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+              Your visit is complete. Thank you for choosing {visit.salon?.name ?? "this salon"}.
+            </motion.div>
           ) : visit.status === "IN_PROGRESS" ? (
-            <div className="queue-alert" role="status">Your service has started.</div>
+            <motion.div className="queue-alert" role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+              Your service has started.
+            </motion.div>
           ) : null}
-          {error && visit ? <p className="stale-status-note" role="status">{error.message} Showing the last available update.</p> : null}
-          {trackingSaveWarning ? <p className="tracking-update-note" role="status">{trackingSaveWarning}</p> : null}
+          {error && visit ? <motion.p className="stale-status-note" role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>{error.message} Showing the last available update.</motion.p> : null}
+          {trackingSaveWarning ? <motion.p className="tracking-update-note" role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>{trackingSaveWarning}</motion.p> : null}
           {serviceStartedAt || expectedCompletionAt ? (
-            <section className="tracking-services" aria-label="Service timing">
+            <motion.section className="tracking-services" aria-label="Service timing" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
               <h2>Service timing</h2>
               {serviceStartedAt ? <p>Started at {serviceStartedAt}</p> : null}
               {expectedCompletionAt ? <p>Expected completion {expectedCompletionAt}</p> : null}
@@ -334,22 +375,22 @@ export function TrackingPage() {
                   ? `About ${remainingServiceMinutes} minutes remaining`
                   : "Expected completion time has passed; your service is still in progress."}</p>
               ) : null}
-            </section>
+            </motion.section>
           ) : null}
-          <div className="notification-note">
+          <motion.div className="notification-note" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45 }}>
             <p>Queue details refresh automatically. Reopen My Queue from the salon page any time.</p>
-          </div>
-          <div className="tracking-action-dock">
-            <button className="secondary-button refresh-button" type="button" onClick={() => setRefresh((value) => value + 1)} disabled={refreshing}>
+          </motion.div>
+          <motion.div className="tracking-action-dock" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
+            <motion.button className="secondary-button refresh-button" type="button" onClick={() => setRefresh((value) => value + 1)} disabled={refreshing} whileTap={{ scale: 0.98 }}>
               {refreshing ? "Refreshing…" : "Refresh Status"}
-            </button>
-            <button className="secondary-button" type="button" onClick={() => void shareTrackingLink()}>
+            </motion.button>
+            <motion.button className="secondary-button" type="button" onClick={() => void shareTrackingLink()} whileTap={{ scale: 0.98 }}>
               ↗ Share Tracking Link
-            </button>
-          </div>
-          {shareMessage ? <p className="share-feedback" role="status">{shareMessage}</p> : null}
-          {visit.salon ? <button className="text-button" type="button" onClick={() => navigate(`/s/${visit.salon?.slug}`)}>Back to Salon</button> : null}
-        </div>
+            </motion.button>
+          </motion.div>
+          {shareMessage ? <motion.p className="share-feedback" role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{shareMessage}</motion.p> : null}
+          {visit.salon ? <motion.button className="text-button full-width" type="button" onClick={() => navigate(`/s/${visit.salon?.slug}`)} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55 }}>Back to Salon</motion.button> : null}
+        </motion.div>
       </div>
     </main>
   );

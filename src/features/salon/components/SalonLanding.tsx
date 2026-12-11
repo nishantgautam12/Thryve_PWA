@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import { ApiError } from "../../../lib/api/client";
 import { salonApi } from "../api/salon.api";
 import { servicesApi } from "../../services/api/services.api";
@@ -8,7 +9,15 @@ import { isActiveVisitStatus, type QueueAvailability, type Salon, type SalonServ
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
 
-const HERO_IMAGE = "https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=1400&q=85";
+const HERO_IMAGE = "https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=1400&q=80";
+
+const CATEGORY_IMAGES: Record<string, string> = {
+  hair: "https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=400&q=80",
+  beard: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=400&q=80",
+  skin: "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=400&q=80",
+  facial: "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=400&q=80",
+  combo: "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?auto=format&fit=crop&w=400&q=80",
+};
 
 function formatTime(value: string) {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value);
@@ -35,9 +44,9 @@ function getTodayHours(salon: Salon) {
 
 function categoryIcon(category: string) {
   const normalized = category.toLowerCase();
-  if (normalized.includes("beard")) return "♧";
+  if (normalized.includes("beard")) return "✂";
   if (normalized.includes("skin") || normalized.includes("facial")) return "✦";
-  if (normalized.includes("combo")) return "✂";
+  if (normalized.includes("combo")) return "✂✦";
   return "⌁";
 }
 
@@ -46,6 +55,14 @@ function categoryLabel(category: string) {
   if (normalized.includes("skin")) return "Facial";
   if (normalized.includes("hair")) return "Haircut";
   return category;
+}
+
+function getCategoryImage(category: string) {
+  const normalized = category.toLowerCase();
+  if (normalized.includes("beard")) return CATEGORY_IMAGES.beard;
+  if (normalized.includes("skin") || normalized.includes("facial")) return CATEGORY_IMAGES.skin;
+  if (normalized.includes("combo")) return CATEGORY_IMAGES.combo;
+  return CATEGORY_IMAGES.hair;
 }
 
 function getQueueStatusLabel(status: QueueAvailability["status"]) {
@@ -74,14 +91,19 @@ function SalonLandingSkeleton() {
       <div className="phone-shell landing-shell">
         <AppHeader />
         <div className="landing-skeleton" aria-label="Loading salon details" aria-busy="true">
-          <div className="skeleton-block skeleton-brand" />
-          <div className="skeleton-block skeleton-status" />
-          <div className="skeleton-block skeleton-section" />
+          <div className="skeleton-block skeleton-brand" style={{ height: 280, borderRadius: 0 }} />
+          <div className="skeleton-block skeleton-status" style={{ marginTop: 16 }} />
+          <div className="skeleton-block skeleton-section" style={{ marginTop: 16 }} />
         </div>
       </div>
     </main>
   );
 }
+
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: { opacity: 1, transition: { staggerChildren: 0.08 } }
+};
 
 export function SalonLanding() {
   const { salonSlug = "" } = useParams();
@@ -112,9 +134,9 @@ export function SalonLanding() {
         setTrackingCheckError("");
       } catch (caught) {
         if (active) {
-        setTrackingCheckError(caught instanceof ApiError
-          ? caught.message
-          : "Unable to check your current queue entry.");
+          setTrackingCheckError(caught instanceof ApiError
+            ? caught.message
+            : "Unable to check your current queue entry.");
         }
       } finally {
         checking = false;
@@ -214,7 +236,7 @@ export function SalonLanding() {
     const isNotFound = error.status === 404;
     return (
       <FeedbackState
-        title={isInactive ? "Salon inactive" : isNotFound ? "Salon not found" : "Couldn’t load salon"}
+        title={isInactive ? "Salon inactive" : isNotFound ? "Salon not found" : "Couldn't load salon"}
         message={isInactive
           ? error.message
           : isNotFound ? "This salon link is invalid or no longer active." : error.message}
@@ -242,6 +264,11 @@ export function SalonLanding() {
     : "No barbers available right now";
   const activeTrackedVisit = trackedVisit && isActiveVisitStatus(trackedVisit.status);
 
+  const statusCardVariants = {
+    hidden: { opacity: 0, y: 12 },
+    visible: { opacity: 1, y: 0, transition: { duration: 0.3, ease: [0.25, 0.46, 0.45, 0.94] as const } }
+  };
+
   return (
     <main className="screen landing-screen">
       <div className="phone-shell landing-shell">
@@ -249,40 +276,45 @@ export function SalonLanding() {
           salonSlug={salonSlug}
           queueTokenNumber={activeTrackedVisit ? trackedVisit.tokenNumber : undefined}
         />
-        <section className="salon-hero" style={{ backgroundImage: `linear-gradient(180deg, rgba(28,26,43,.08) 8%, rgba(28,26,43,.84) 100%), url("${HERO_IMAGE}")` }}>
+        <section className="salon-hero" style={{ backgroundImage: `linear-gradient(180deg, rgba(44,44,46,0.08) 8%, rgba(44,44,46,0.84) 100%), url("${HERO_IMAGE}")` }}>
           <div className="salon-hero-top">
             {salon.logoUrl
               ? <img className="salon-hero-logo" src={salon.logoUrl} alt={`${salon.name} logo`} />
               : <span className="salon-hero-logo salon-hero-initials" aria-hidden="true">{initials}</span>}
-            <span className={`queue-badge ${queue.acceptingEntries ? "is-open" : "is-closed"}`}>
+            <motion.span
+              className={`queue-badge ${queue.acceptingEntries ? "is-open" : "is-closed"}`}
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, delay: 0.2 }}
+            >
               <i aria-hidden="true" />
               {getQueueStatusLabel(queue.status)}
-            </span>
+            </motion.span>
           </div>
           <div className="salon-hero-copy">
-            <p className="eyebrow">WELCOME TO</p>
-            <h1>{salon.name}</h1>
-            {address ? <p className="salon-location"><span aria-hidden="true">⌖</span>{address}</p> : null}
+            <motion.p className="eyebrow" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.3 }}>WELCOME TO</motion.p>
+            <motion.h1 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.4 }}>{salon.name}</motion.h1>
+            {address ? <motion.p className="salon-location" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.5 }}><span aria-hidden="true">⌖</span>{address}</motion.p> : null}
           </div>
         </section>
 
         <div className="landing-body">
           {trackingCheckError ? (
-            <p className="queue-availability-note" role="alert">
-              Couldn’t verify your saved queue entry. Retry before starting another booking.{" "}
+            <motion.p className="queue-availability-note" role="alert" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
+              Couldn't verify your saved queue entry. Retry before starting another booking.{" "}
               <button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry</button>
-            </p>
+            </motion.p>
           ) : null}
           {trackedVisit ? (
-            <section className="queue-alert" aria-label="Your current queue entry">
+            <motion.section className="queue-alert" aria-label="Your current queue entry" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
               <div className="queue-alert-heading">
-                <strong>{activeTrackedVisit ? "You’re already in the queue" : "Your latest queue entry"}</strong>
+                <strong>{activeTrackedVisit ? "You're already in the queue" : "Your latest queue entry"}</strong>
                 <span className={`tracking-status status-${trackedVisit.status.toLowerCase()}`}>
                   {trackedVisit.status === "ASSIGNED" ? "Called" : trackedVisit.status === "SKIPPED" ? "No show" : trackedVisit.status.replaceAll("_", " ")}
                 </span>
               </div>
-              <p className="queue-alert-token">Token #T-{String(trackedVisit.tokenNumber).padStart(3, "0")}</p>
-              <p className="queue-alert-details">
+              <motion.p className="queue-alert-token" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>Token #T-{String(trackedVisit.tokenNumber).padStart(3, "0")}</motion.p>
+              <motion.p className="queue-alert-details" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
                 {trackedVisit.queuePosition !== null ? `Position ${trackedVisit.queuePosition}` : "Position unavailable"}
                 {trackedVisit.customersAhead !== null ? ` · ${trackedVisit.customersAhead} ahead` : ""}
                 {trackedVisit.waitEstimateAvailable
@@ -290,60 +322,71 @@ export function SalonLanding() {
                     ? `${trackedVisit.estimatedWait.minMinutes} min`
                     : `${trackedVisit.estimatedWait.minMinutes}–${trackedVisit.estimatedWait.maxMinutes} min`} wait`
                   : ""}
-              </p>
-            </section>
+              </motion.p>
+            </motion.section>
           ) : null}
           {refreshError ? (
-            <p className="queue-availability-note" role="status">
+            <motion.p className="queue-availability-note" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
               Availability may be out of date. The page will retry automatically.
-            </p>
+            </motion.p>
           ) : null}
-          <section className="landing-status-grid" aria-label="Current salon status">
-            <article className="landing-stat">
+          <motion.section className="landing-status-grid" aria-label="Current salon status" variants={containerVariants} initial="hidden" animate="visible">
+            <motion.article className="landing-stat" variants={statusCardVariants}>
               <span className="stat-icon" aria-hidden="true">◷</span>
               <span className="stat-label">Today</span>
               <strong>{today.close ? `Until ${today.close}` : today.label}</strong>
               <small>{queue.acceptingEntries ? "Open now" : getQueueStatusLabel(queue.status)}</small>
-            </article>
-            <article className="landing-stat landing-hours-stat">
+            </motion.article>
+            <motion.article className="landing-stat landing-hours-stat" variants={statusCardVariants}>
               <span className="stat-icon" aria-hidden="true">♙</span>
               <span className="stat-label">Active barbers</span>
               <strong>{queue.activeBarbers}</strong>
               <small>{barberAvailabilitySummary}</small>
               <small>{queue.totalBarbers ?? salon.totalBarbers ?? 0} registered</small>
-            </article>
-            <article className="landing-stat">
+            </motion.article>
+            <motion.article className="landing-stat" variants={statusCardVariants}>
               <span className="stat-icon" aria-hidden="true">♧</span>
               <span className="stat-label">Customers in queue</span>
               <strong>{queue.waitingCount}</strong>
               <small>customers waiting</small>
-            </article>
-          </section>
-          <section className="category-section" aria-label="Browse services">
+            </motion.article>
+          </motion.section>
+          <motion.section className="category-section" aria-label="Browse services" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.2 }}>
             {categories.length ? (
-              <div className="category-row">
-                {categories.slice(0, 3).map((category) => (
-                  <button
-                    className="category-button"
+              <div className="category-grid">
+                {categories.slice(0, 4).map((category) => (
+                  <motion.button
+                    className="category-card"
                     type="button"
                     key={category}
                     onClick={() => navigate(`/s/${salonSlug}/services?category=${encodeURIComponent(category)}`)}
+                    whileHover={{ y: -2, boxShadow: "0 8px 24px rgba(44,44,46,0.1)" }}
+                    whileTap={{ scale: 0.98 }}
+                    style={{ backgroundImage: `linear-gradient(180deg, rgba(44,44,46,0) 60%, rgba(44,44,46,0.7) 100%), url("${getCategoryImage(category)}")` }}
                   >
-                    <span aria-hidden="true">{categoryIcon(category)}</span>
-                    {categoryLabel(category)}
-                  </button>
+                    <span className="category-card-icon" aria-hidden="true">{categoryIcon(category)}</span>
+                    <span className="category-card-label">{categoryLabel(category)}</span>
+                  </motion.button>
                 ))}
-                <button className="category-button more-category-button" type="button" onClick={() => navigate(`/s/${salonSlug}/services`)}>
-                  <span aria-hidden="true">···</span>
-                  More
-                </button>
+                {categories.length > 4 && (
+                  <motion.button
+                    className="category-card more-category-card"
+                    type="button"
+                    onClick={() => navigate(`/s/${salonSlug}/services`)}
+                    whileHover={{ y: -2, boxShadow: "0 8px 24px rgba(44,44,46,0.1)" }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    <span className="category-card-icon" aria-hidden="true">···</span>
+                    <span className="category-card-label">More</span>
+                  </motion.button>
+                )}
               </div>
             ) : (
               <p className="landing-empty">This salon has not added any active services yet.</p>
             )}
-          </section>
+          </motion.section>
           {salon.barbers.length > 0 ? (
-            <section className="barber-availability-section" aria-label="Barber availability">
+            <motion.section className="barber-availability-section" aria-label="Barber availability" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.3 }}>
               <div className="section-heading">
                 <div>
                   <p className="eyebrow">THE TEAM</p>
@@ -351,10 +394,16 @@ export function SalonLanding() {
                 </div>
               </div>
               <div className="barber-list">
-                {salon.barbers.map((barber) => (
-                  <article className="barber-card" key={barber.id}>
+                {salon.barbers.map((barber, index) => (
+                  <motion.article
+                    className="barber-card"
+                    key={barber.id}
+                    initial={{ opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.3, delay: 0.1 + index * 0.06 }}
+                  >
                     {barber.profileImageUrl
-                      ? <img src={barber.profileImageUrl} alt="" />
+                      ? <img src={barber.profileImageUrl} alt="" loading="lazy" />
                       : <span className="barber-avatar" aria-hidden="true">{(barber.name ?? "B").trim().charAt(0).toUpperCase()}</span>}
                     <div>
                       <h3>{barber.name ?? "Barber"}</h3>
@@ -364,14 +413,14 @@ export function SalonLanding() {
                           : barber.availability === "BUSY" ? "Serving a customer" : "Offline"}
                       </p>
                     </div>
-                  </article>
+                  </motion.article>
                 ))}
               </div>
-            </section>
+            </motion.section>
           ) : null}
 
           {services.length ? (
-            <section className="landing-service-preview" aria-label="Popular salon services">
+            <motion.section className="landing-service-preview" aria-label="Popular salon services" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.4 }}>
               <div className="section-heading">
                 <div>
                   <p className="eyebrow">THE SALON MENU</p>
@@ -379,35 +428,43 @@ export function SalonLanding() {
                 </div>
                 <button type="button" className="inline-link" onClick={() => navigate(`/s/${salonSlug}/services`)}>See all</button>
               </div>
-              {services.slice(0, 3).map((service) => (
-                <article className="landing-service" key={service.id}>
+              {services.slice(0, 3).map((service, index) => (
+                <motion.article
+                  className="landing-service"
+                  key={service.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.2 + index * 0.06 }}
+                >
                   <span className="service-initial" aria-hidden="true">{service.name.trim().charAt(0).toUpperCase()}</span>
                   <div className="landing-service-copy">
                     <h3>{service.name}</h3>
                     <p>{service.estimatedDuration} min{service.description ? ` · ${service.description}` : ""}</p>
                   </div>
                   <strong>₹{service.price}</strong>
-                </article>
+                </motion.article>
               ))}
-            </section>
+            </motion.section>
           ) : null}
 
           {salon.phone || salon.contactEmail ? (
-            <section className="salon-contact">
+            <motion.section className="salon-contact" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.5 }}>
               <h2>Questions? Get in touch</h2>
               {salon.phone ? <a href={`tel:${salon.phone}`}>Call salon <span>{salon.phone}</span></a> : null}
               {salon.contactEmail ? <a href={`mailto:${salon.contactEmail}`}>Email salon <span>{salon.contactEmail}</span></a> : null}
-            </section>
+            </motion.section>
           ) : null}
 
-          <div className="landing-booking-dock">
-            <button
-              className="primary-button"
+          <motion.div className="landing-booking-dock" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.6 }}>
+            <motion.button
+              className="primary-button full-width"
               type="button"
               disabled={(!activeTrackedVisit && !hasServices) || trackingCheckLoading || Boolean(trackingCheckError)}
               onClick={() => activeTrackedVisit
                 ? navigate(`/s/${salonSlug}/queue`)
                 : navigate(`/s/${salonSlug}/services`)}
+              whileHover={{ boxShadow: "0 8px 24px rgba(90,125,110,0.3)" }}
+              whileTap={{ scale: 0.98 }}
             >
               {activeTrackedVisit
                 ? "View My Queue"
@@ -415,9 +472,9 @@ export function SalonLanding() {
                   ? "Checking My Queue…"
                   : hasServices ? "Book Your Turn" : "No services available"}
               <span aria-hidden="true">→</span>
-            </button>
-            {!queue.acceptingEntries ? <p role="status">{getQueueStatusMessage(queue.status)}</p> : null}
-          </div>
+            </motion.button>
+            {!queue.acceptingEntries ? <motion.p role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{getQueueStatusMessage(queue.status)}</motion.p> : null}
+          </motion.div>
         </div>
       </div>
     </main>
