@@ -10,7 +10,7 @@ function IconBase({ size = 18, children, ...props }: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.65}
+      strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -21,11 +21,22 @@ function IconBase({ size = 18, children, ...props }: IconProps) {
   );
 }
 
+export function ThryveLogoMark({ size = 24 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 28 24" fill="none" aria-hidden="true">
+      <path
+        d="M3 6.5h4.2l3.3 9.2 3.5-7.4 3.5 7.4 3.3-9.2H25l-5.6 13.5h-3.6l-1.8-4-1.8 4H8.6L3 6.5Z"
+        fill="currentColor"
+      />
+      <circle cx="14" cy="3.2" r="1.7" fill="currentColor" opacity="0.85" />
+    </svg>
+  );
+}
+
 export function ArrowLeftIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M19 12H5" />
-      <path d="m11 18-6-6 6-6" />
+      <path d="M15 18l-6-6 6-6" />
     </IconBase>
   );
 }
@@ -85,6 +96,35 @@ export function ScissorsIcon(props: IconProps) {
   );
 }
 
+export function BeardIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M5.5 10.5c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
+      <path d="M5.5 11c0 5 2.8 8.5 6.5 9.5 3.7-1 6.5-4.5 6.5-9.5l-2.5 1.2-2-.9L12 12.5l-2-1.2-2 .9L5.5 11Z" />
+    </IconBase>
+  );
+}
+
+export function FacialIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <circle cx="12" cy="12" r="7.5" />
+      <path d="M9.2 10.5h.01M14.8 10.5h.01" strokeWidth={2.2} />
+      <path d="M9.5 14.8c.7.9 1.6 1.3 2.5 1.3s1.8-.4 2.5-1.3" />
+    </IconBase>
+  );
+}
+
+export function MoreDotsIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <circle cx="6" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+      <circle cx="18" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    </IconBase>
+  );
+}
+
 export function SparkleIcon(props: IconProps) {
   return (
     <IconBase {...props}>
@@ -131,6 +171,15 @@ export function MailIcon(props: IconProps) {
   );
 }
 
+export function NoteIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <rect x="4" y="3.5" width="16" height="17" rx="2.5" />
+      <path d="M8 8.5h8M8 12.5h8M8 16.5h5" />
+    </IconBase>
+  );
+}
+
 export function MessageCircleIcon(props: IconProps) {
   return (
     <IconBase {...props}>
@@ -143,9 +192,10 @@ export function MessageCircleIcon(props: IconProps) {
 export function ShareIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M12 15V4" />
-      <path d="m7.5 8.5 4.5-4.5 4.5 4.5" />
-      <path d="M5 14.5v4a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-4" />
+      <circle cx="6" cy="12" r="2.2" />
+      <circle cx="17.5" cy="6.5" r="2.2" />
+      <circle cx="17.5" cy="17.5" r="2.2" />
+      <path d="m8 11 7.5-3.6M8 13l7.5 3.6" />
     </IconBase>
   );
 }
@@ -170,11 +220,12 @@ export function TicketIcon(props: IconProps) {
   );
 }
 
-export function ShieldCheckIcon(props: IconProps) {
+export function InfoCircleIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M12 3.5 5 6.2v5.4c0 4.5 3 8.1 7 9.4 4-1.3 7-4.9 7-9.4V6.2L12 3.5Z" />
-      <path d="m9.2 12.2 2 2 3.8-4" />
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5" />
+      <circle cx="12" cy="8" r="0.7" fill="currentColor" stroke="none" />
     </IconBase>
   );
 }
@@ -197,4 +248,3 @@ export function AlertCircleIcon(props: IconProps) {
     </IconBase>
   );
 }
-

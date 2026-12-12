@@ -5,17 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Thryve — Offline</title>
     <style>
-      body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;background:#F7F4EE;color:#1B211E;display:grid;min-height:100vh;place-items:center}
-      main{width:min(380px,calc(100% - 40px));box-sizing:border-box;text-align:center;background:#FFFFFF;border:1px solid #E4DFD5;border-radius:24px;padding:36px 24px;box-shadow:0 16px 40px -8px rgba(27,33,30,.11)}
-      .mark{width:56px;height:56px;margin:0 auto;border-radius:16px;background:#1E3228;color:#FAF8F4;display:grid;place-items:center;font-family:Georgia,serif;font-size:26px;font-weight:600}
-      h1{font-family:Georgia,serif;font-size:24px;font-weight:600;margin:20px 0 8px;letter-spacing:-0.02em}
-      .copy{color:#6E7771;font-size:14px;line-height:1.6;margin:0 0 24px}
-      .retry{border:0;border-radius:12px;background:#2B4C3B;color:#FFFFFF;padding:14px 24px;font-size:14px;font-weight:600;cursor:pointer;width:100%}
+      body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,sans-serif;background:radial-gradient(circle at top right,#EDE7FA 0%,#F8F7FC 45%,#FFFFFF 100%);color:#1E1B2E;display:grid;min-height:100vh;place-items:center}
+      main{width:min(380px,calc(100% - 40px));box-sizing:border-box;text-align:center;background:#FFFFFF;border:1px solid #E8E2F4;border-radius:24px;padding:36px 24px;box-shadow:0 20px 50px rgba(35,27,56,.12)}
+      .mark{width:60px;height:60px;margin:0 auto;border-radius:18px;background:linear-gradient(135deg,#6D53B5,#523A94);color:#FFFFFF;display:grid;place-items:center;font-size:26px;font-weight:800;box-shadow:0 10px 24px rgba(91,67,158,.3)}
+      h1{font-size:24px;font-weight:800;margin:20px 0 8px;letter-spacing:-0.02em}
+      .copy{color:#6E6985;font-size:14px;line-height:1.6;margin:0 0 24px}
+      .retry{border:0;border-radius:14px;background:linear-gradient(180deg,#6D53B5 0%,#523A94 100%);color:#FFFFFF;padding:15px 24px;font-size:14px;font-weight:700;cursor:pointer;width:100%;box-shadow:0 8px 20px rgba(91,67,158,.32)}
     </style>
   </head>
   <body>
     <main>
-      <div class="mark">T</div>
+      <div class="mark">W</div>
       <h1>You’re offline</h1>
       <p class="copy">Live queue updates require an internet connection. Reconnect and reopen your Thryve link.</p>
       <button class="retry" onclick="location.reload()">Try Again</button>

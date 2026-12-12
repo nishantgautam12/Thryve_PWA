@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
-import { JourneySteps } from "../../../components/layout/JourneySteps";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
+import { KineticLoader, QueueCelebrationCrest, SilkBackdrop } from "../../../components/motion/QueueAnimations";
 import {
   ArrowRightIcon,
-  CheckIcon,
   ClockIcon,
   HomeIcon,
   MessageCircleIcon,
@@ -184,13 +183,11 @@ export function ConfirmationPage() {
 
   if (loading) {
     return (
-      <main className="feedback-page">
-        <div className="feedback-card">
-          <div className="loader" aria-label="Joining queue" />
-          <h1>Joining the queue</h1>
-          <p>Sending your selected services and details to the salon…</p>
-        </div>
-      </main>
+      <KineticLoader
+        title="Joining the queue"
+        subtitle="Sending your selected services and reserving your token…"
+        ariaLabel="Joining queue"
+      />
     );
   }
 
@@ -198,7 +195,8 @@ export function ConfirmationPage() {
     if (error.code === "ACTIVE_QUEUE_VISIT" || error.code === "ACTIVE_VISIT_EXISTS") {
       return (
         <main className="screen conflict-screen">
-          <div className="phone-shell conflict-shell">
+          <div className="phone-shell conflict-shell lavender-aura-bg">
+            <SilkBackdrop />
             <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} />
             <section className="active-booking-content">
               <div className="confirmation-crest is-conflict" aria-hidden="true">
@@ -367,41 +365,54 @@ export function ConfirmationPage() {
 
   return (
     <main className="screen confirmation-screen">
-      <div className="phone-shell confirmation-shell">
+      <div className="phone-shell confirmation-shell lavender-aura-bg">
+        <SilkBackdrop />
         <AppHeader salonSlug={salonSlug} />
 
         <div className="page-body confirmation-body">
-          <JourneySteps current="ticket" />
+          <div className="confirmation-content">
+            <QueueCelebrationCrest />
 
-          <motion.div
-            className="confirmation-content"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <motion.div
-              className="confirmation-crest"
-              aria-hidden="true"
-              initial={{ scale: 0.72, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ type: "spring", stiffness: 260, damping: 20, delay: 0.08 }}
+            <motion.h1
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.14 }}
             >
-              <CheckIcon size={24} />
-            </motion.div>
+              You're in the Queue!
+            </motion.h1>
+            <motion.p
+              className="confirmation-subtitle"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.22 }}
+            >
+              Your token has been generated successfully.
+            </motion.p>
 
-            <p className="eyebrow">BOOKING CONFIRMED</p>
-            <h1>You're in the Queue!</h1>
-            <p className="confirmation-subtitle">Your token has been generated successfully.</p>
-
+            {/* 3D Spring Ticket Drop with Sheen Sweep */}
             <motion.div
               className="ticket-pass"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.14, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0, y: 28, scale: 0.88, rotateX: 16 }}
+              animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
+              transition={{ type: "spring", stiffness: 210, damping: 18, delay: 0.24 }}
             >
+              <motion.span
+                className="ticket-sheen"
+                aria-hidden="true"
+                initial={{ x: "-120%" }}
+                animate={{ x: "220%" }}
+                transition={{ duration: 1.15, delay: 0.55, ease: "easeInOut" }}
+              />
+
               <div className="ticket-pass-head">
-                <span className="ticket-pass-kicker">Your token</span>
-                <strong>#T-{String(confirmation.visit.tokenNumber).padStart(3, "0")}</strong>
+                <span className="ticket-pass-kicker">Your Token</span>
+                <motion.strong
+                  initial={{ scale: 0.72, opacity: 0 }}
+                  animate={{ scale: [0.72, 1.08, 1], opacity: 1 }}
+                  transition={{ duration: 0.5, delay: 0.38 }}
+                >
+                  #T-{String(confirmation.visit.tokenNumber).padStart(3, "0")}
+                </motion.strong>
               </div>
 
               <div className="ticket-pass-divider" aria-hidden="true">
@@ -413,14 +424,14 @@ export function ConfirmationPage() {
               <div className="confirmation-stats">
                 <div className="confirmation-stat">
                   <span className="confirmation-stat-label">
-                    <UsersIcon size={14} />
+                    <UsersIcon size={15} />
                     Position
                   </span>
                   <strong>{trackingError || trackingLoading ? "Updating…" : positionLabel}</strong>
                 </div>
                 <div className="confirmation-stat">
                   <span className="confirmation-stat-label">
-                    <ClockIcon size={14} />
+                    <ClockIcon size={15} />
                     Estimated wait
                   </span>
                   <strong>{waitText}</strong>
@@ -457,36 +468,20 @@ export function ConfirmationPage() {
               </p>
             ) : null}
 
-            <div className="confirmation-actions">
+            <motion.div
+              className="confirmation-actions"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.45 }}
+            >
               <button
-                className="primary-button full-width"
+                className="secondary-button share-tracking-button full-width"
                 type="button"
-                onClick={() => navigate(`/q/${encodeURIComponent(confirmation.trackingToken)}`)}
+                onClick={share}
               >
-                <span>View My Queue</span>
-                <ArrowRightIcon size={17} />
+                <ShareIcon size={16} />
+                <span>Share Tracking Link</span>
               </button>
-
-              <div className="confirmation-secondary-grid">
-                <button
-                  className="secondary-button share-tracking-button"
-                  type="button"
-                  onClick={share}
-                >
-                  <ShareIcon size={16} />
-                  <span>Share Tracking Link</span>
-                </button>
-
-                <a
-                  className="secondary-button whatsapp-share-button"
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <MessageCircleIcon size={16} />
-                  <span>Share on WhatsApp</span>
-                </a>
-              </div>
 
               {shareMessage ? (
                 <p className="share-feedback" role="status">
@@ -494,12 +489,34 @@ export function ConfirmationPage() {
                 </p>
               ) : null}
 
+              <a
+                className="secondary-button whatsapp-share-button full-width"
+                href={whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span className="whatsapp-mark" aria-hidden="true">
+                  <MessageCircleIcon size={16} />
+                </span>
+                <span>Share on WhatsApp</span>
+              </a>
+
+              <motion.button
+                className="primary-button full-width cta-shimmer"
+                type="button"
+                onClick={() => navigate(`/q/${encodeURIComponent(confirmation.trackingToken)}`)}
+                whileTap={{ scale: 0.985 }}
+              >
+                <span>View My Queue</span>
+                <ArrowRightIcon size={17} />
+              </motion.button>
+
               <button className="text-button full-width" type="button" onClick={backToSalon}>
                 <HomeIcon size={15} />
                 <span>Back to Salon</span>
               </button>
-            </div>
-          </motion.div>
+            </motion.div>
+          </div>
         </div>
       </div>
     </main>

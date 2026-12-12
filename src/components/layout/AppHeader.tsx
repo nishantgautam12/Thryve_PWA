@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { ArrowLeftIcon, TicketIcon } from "../icons/Icons";
+import { ArrowLeftIcon, ThryveLogoMark, TicketIcon } from "../icons/Icons";
 
 export function AppHeader({
   backTo,
@@ -32,7 +32,7 @@ export function AppHeader({
           ) : null}
           <div className="brand-lockup" aria-label="Thryve">
             <span className="brand-mark">
-              <img src="/icons/icon.svg" alt="" />
+              <ThryveLogoMark size={20} />
             </span>
             <span className="brand-name">Thryve</span>
           </div>
@@ -44,7 +44,7 @@ export function AppHeader({
             type="button"
             onClick={() => navigate(`/s/${encodeURIComponent(salonSlug)}/queue`)}
           >
-            <TicketIcon size={15} />
+            <TicketIcon size={14} />
             <span>
               {queueTokenNumber === undefined
                 ? "My Queue"

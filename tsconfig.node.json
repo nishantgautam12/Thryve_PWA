@@ -3,6 +3,7 @@
     "composite": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "typeRoots": ["./node_modules/@types"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true

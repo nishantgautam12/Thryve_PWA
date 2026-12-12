@@ -1,9 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="120" fill="#1E3228" />
-  <circle cx="256" cy="256" r="184" fill="none" stroke="#5D806E" stroke-opacity="0.35" stroke-width="6" />
+  <defs>
+    <linearGradient id="thryveGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#765BC2" />
+      <stop offset="100%" stop-color="#4B348B" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="124" fill="url(#thryveGrad)" />
   <path
-    d="M158 172h196v34h-79v164h-38V206h-79z"
-    fill="#FAF8F4"
+    d="M116 168h58l42 126 40-96h0l40 96 42-126h58l-74 188h-50l-16-42-16 42h-50z"
+    fill="#FFFFFF"
   />
-  <circle cx="256" cy="116" r="22" fill="#8FB39E" />
+  <circle cx="256" cy="126" r="20" fill="#DDD3F8" />
 </svg>

@@ -2,12 +2,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
-import { JourneySteps } from "../../../components/layout/JourneySteps";
+import { SilkBackdrop } from "../../../components/motion/QueueAnimations";
 import {
   ArrowRightIcon,
+  CheckIcon,
+  InfoCircleIcon,
   MessageCircleIcon,
+  NoteIcon,
   PhoneIcon,
-  ShieldCheckIcon,
   UserIcon,
 } from "../../../components/icons/Icons";
 import { useJourney } from "../../../app/providers/JourneyProvider";
@@ -238,20 +240,18 @@ export function DetailsPage() {
 
   return (
     <main className="screen details-screen">
-      <div className="phone-shell details-shell">
+      <div className="phone-shell details-shell lavender-aura-bg">
+        <SilkBackdrop />
         <AppHeader backTo={`/s/${salonSlug}/services`} salonSlug={salonSlug} />
 
         <form className="details-form" onSubmit={submit} noValidate>
           <div className="page-body details-body">
-            <JourneySteps current="details" />
-
             <motion.div
               className="page-heading"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
             >
-              <p className="eyebrow">GUEST CHECK-IN</p>
               <h1>Your Details</h1>
               <p>We'll use this to manage your queue.</p>
             </motion.div>
@@ -263,7 +263,7 @@ export function DetailsPage() {
                     <h2>Your Selection</h2>
                     <span>
                       {selectedServices.length} service{selectedServices.length === 1 ? "" : "s"} ·{" "}
-                      {selectedDuration} min
+                      {selectedDuration} mins
                     </span>
                   </div>
                   <button
@@ -330,7 +330,7 @@ export function DetailsPage() {
                 <span className="field-label">
                   Full Name <b>*</b>
                 </span>
-                <div className={`input-wrap ${errors.name ? "error" : ""}`}>
+                <div className={`input-wrap ${errors.name ? "error" : name.trim() ? "valid" : ""}`}>
                   <span className="input-icon" aria-hidden="true">
                     <UserIcon size={17} />
                   </span>
@@ -346,6 +346,11 @@ export function DetailsPage() {
                     aria-invalid={Boolean(errors.name)}
                     aria-describedby={errors.name ? "name-error" : undefined}
                   />
+                  {name.trim() && !errors.name ? (
+                    <span className="input-valid-badge" aria-hidden="true">
+                      <CheckIcon size={13} />
+                    </span>
+                  ) : null}
                 </div>
                 {errors.name ? (
                   <small className="field-error" id="name-error" role="alert">
@@ -358,7 +363,7 @@ export function DetailsPage() {
                 <span className="field-label">
                   Mobile Number <b>*</b>
                 </span>
-                <div className={`input-wrap ${errors.phone ? "error" : ""}`}>
+                <div className={`input-wrap ${errors.phone ? "error" : isValidIndianMobile(phone) ? "valid" : ""}`}>
                   <span className="input-icon" aria-hidden="true">
                     <PhoneIcon size={17} />
                   </span>
@@ -375,6 +380,11 @@ export function DetailsPage() {
                     aria-invalid={Boolean(errors.phone)}
                     aria-describedby={errors.phone ? "phone-error" : undefined}
                   />
+                  {isValidIndianMobile(phone) && !errors.phone ? (
+                    <span className="input-valid-badge" aria-hidden="true">
+                      <CheckIcon size={13} />
+                    </span>
+                  ) : null}
                 </div>
                 {errors.phone ? (
                   <small className="field-error" id="phone-error" role="alert">
@@ -384,47 +394,51 @@ export function DetailsPage() {
               </label>
 
               <label className="whatsapp-consent" htmlFor="whatsapp-consent">
-                <span className="whatsapp-consent-copy">
-                  <span className="whatsapp-mark" aria-hidden="true">
-                    <MessageCircleIcon size={17} />
-                  </span>
-                  <span>Get queue updates on WhatsApp</span>
-                </span>
                 <input
                   type="checkbox"
-                  className="toggle"
+                  className="whatsapp-checkbox"
                   checked={journey.whatsappConsent}
                   onChange={(event) => journey.setWhatsappConsent(event.target.checked)}
                   id="whatsapp-consent"
                 />
+                <span className="whatsapp-mark" aria-hidden="true">
+                  <MessageCircleIcon size={16} />
+                </span>
+                <span className="whatsapp-consent-text">Get queue updates on WhatsApp</span>
               </label>
 
               <label className="field-group notes-field">
                 <span className="field-label">
                   Notes <em>(Optional)</em>
                 </span>
-                <textarea
-                  value={notes}
-                  onChange={(event) => updateCustomerDetails({ notes: event.target.value })}
-                  placeholder="Anything you'd like us to know?"
-                  maxLength={500}
-                  rows={3}
-                />
+                <div className="textarea-wrap">
+                  <span className="textarea-icon" aria-hidden="true">
+                    <NoteIcon size={16} />
+                  </span>
+                  <textarea
+                    value={notes}
+                    onChange={(event) => updateCustomerDetails({ notes: event.target.value })}
+                    placeholder="e.g. preferred barber, specific style"
+                    maxLength={500}
+                    rows={3}
+                  />
+                </div>
                 <small className="notes-counter">{notes.length}/500</small>
               </label>
 
               <div className="privacy-note">
-                <ShieldCheckIcon size={16} />
+                <InfoCircleIcon size={16} />
                 <p>No OTP needed. We'll use your number only for queue updates.</p>
               </div>
             </div>
           </div>
 
           <div className="details-action-dock">
-            <button
-              className="primary-button details-action full-width"
+            <motion.button
+              className="primary-button details-action full-width cta-shimmer"
               type="submit"
               disabled={isSubmitDisabled}
+              whileTap={{ scale: 0.985 }}
             >
               <span>
                 {queueLoading
@@ -432,7 +446,7 @@ export function DetailsPage() {
                   : getQueueButtonLabel(queueAvailability?.status)}
               </span>
               <ArrowRightIcon size={17} />
-            </button>
+            </motion.button>
           </div>
         </form>
       </div>

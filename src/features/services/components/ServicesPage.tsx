@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
-import { JourneySteps } from "../../../components/layout/JourneySteps";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
+import { SilkBackdrop } from "../../../components/motion/QueueAnimations";
 import { ArrowRightIcon, CheckIcon, ClockIcon, SparkleIcon } from "../../../components/icons/Icons";
 import { ApiError } from "../../../lib/api/client";
 import { useJourney } from "../../../app/providers/JourneyProvider";
@@ -95,7 +95,7 @@ export function ServicesPage() {
   if (loading) {
     return (
       <main className="screen service-screen">
-        <div className="phone-shell service-shell">
+        <div className="phone-shell service-shell lavender-aura-bg">
           <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} />
           <div className="service-loading" aria-label="Loading services" aria-busy="true">
             <div className="skeleton-block skeleton-heading" />
@@ -119,56 +119,46 @@ export function ServicesPage() {
     );
   }
 
-  const groupedServices =
-    category === "All" && serviceCategories.length > 1
-      ? serviceCategories
-          .map((cat) => ({
-            category: cat,
-            items: visible.filter((service) => categoryMatches(service.category, cat)),
-          }))
-          .filter((group) => group.items.length > 0)
-      : [{ category: category === "All" ? "" : category, items: visible }];
-
-  const uncategorized =
-    category === "All" && serviceCategories.length > 1
-      ? visible.filter((service) => !service.category.trim())
-      : [];
-  if (uncategorized.length > 0) {
-    groupedServices.push({ category: "Other", items: uncategorized });
-  }
-
   return (
     <main className="screen service-screen">
-      <div className="phone-shell service-shell">
+      <div className="phone-shell service-shell lavender-aura-bg">
+        <SilkBackdrop />
         <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} />
 
         <div className="page-body service-body">
-          <JourneySteps current="services" />
-
           <motion.div
             className="page-heading"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
           >
-            <p className="eyebrow">CURATED MENU</p>
             <h1>Select Services</h1>
-            <p>Choose the services you'd like during this visit.</p>
+            <p>Choose one or more services to join the queue.</p>
           </motion.div>
 
           {availableCategories.length > 1 ? (
             <div className="category-pills" role="group" aria-label="Filter services">
-              {availableCategories.map((item) => (
-                <button
-                  type="button"
-                  key={item}
-                  className={`category-pill ${category === item ? "active" : ""}`}
-                  aria-pressed={category === item}
-                  onClick={() => chooseCategory(item)}
-                >
-                  {item}
-                </button>
-              ))}
+              {availableCategories.map((item) => {
+                const isActive = category === item;
+                return (
+                  <button
+                    type="button"
+                    key={item}
+                    className={`category-pill ${isActive ? "active" : ""}`}
+                    aria-pressed={isActive}
+                    onClick={() => chooseCategory(item)}
+                  >
+                    {isActive ? (
+                      <motion.span
+                        layoutId="activeCategoryPill"
+                        className="category-pill-bg"
+                        transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                      />
+                    ) : null}
+                    <span className="category-pill-text">{item}</span>
+                  </button>
+                );
+              })}
             </div>
           ) : null}
 
@@ -197,62 +187,56 @@ export function ServicesPage() {
                 ) : null}
               </div>
             ) : (
-              groupedServices.map((group) => (
-                <div className="service-group" key={group.category || "all"}>
-                  {group.category ? (
-                    <h2 className="service-group-heading">{group.category}</h2>
-                  ) : null}
-                  <div className="service-group-items">
-                    {group.items.map((service) => {
-                      const checked = journey.selectedIds.includes(service.id);
-                      return (
-                        <button
-                          type="button"
-                          key={service.id}
-                          className={`service-card ${checked ? "selected" : ""}`}
-                          onClick={() => toggle(service.id)}
-                          aria-pressed={checked}
-                        >
-                          <div className="service-photo-wrapper">
-                            <img
-                              className="service-photo"
-                              src={getCategoryImage(service.category)}
-                              alt=""
-                              loading="lazy"
-                            />
-                          </div>
+              <div className="service-group-items">
+                {visible.map((service, index) => {
+                  const checked = journey.selectedIds.includes(service.id);
+                  return (
+                    <motion.button
+                      type="button"
+                      key={service.id}
+                      className={`service-card ${checked ? "selected" : ""}`}
+                      onClick={() => toggle(service.id)}
+                      aria-pressed={checked}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.28, delay: Math.min(index * 0.04, 0.25) }}
+                      whileTap={{ scale: 0.985 }}
+                    >
+                      <div className="service-photo-wrapper">
+                        <img
+                          className="service-photo"
+                          src={getCategoryImage(service.category)}
+                          alt=""
+                          loading="lazy"
+                        />
+                      </div>
 
-                          <div className="service-copy">
-                            <div className="service-title-row">
-                              <span className="service-title">{service.name}</span>
-                              <strong className="service-price">₹{service.price}</strong>
-                            </div>
-                            {service.description ? (
-                              <span className="service-description">{service.description}</span>
-                            ) : null}
-                            <div className="service-meta">
-                              <span className="service-meta-item">
-                                <ClockIcon size={12} />
-                                {service.estimatedDuration} min
-                              </span>
-                              {service.category ? (
-                                <span className="service-category-tag">{service.category}</span>
-                              ) : null}
-                            </div>
-                          </div>
-
-                          <span
-                            className={`service-check ${checked ? "checked" : ""}`}
-                            aria-hidden="true"
-                          >
-                            {checked ? <CheckIcon size={14} /> : null}
+                      <div className="service-copy">
+                        <span className="service-title">{service.name}</span>
+                        {service.description ? (
+                          <span className="service-description">{service.description}</span>
+                        ) : null}
+                        <div className="service-meta">
+                          <span className="service-meta-item">
+                            <ClockIcon size={13} />
+                            {service.estimatedDuration} mins
                           </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))
+                          <strong className="service-price">₹{service.price}</strong>
+                        </div>
+                      </div>
+
+                      <motion.span
+                        className={`service-check ${checked ? "checked" : ""}`}
+                        aria-hidden="true"
+                        animate={checked ? { scale: [0.82, 1.15, 1] } : { scale: 1 }}
+                        transition={{ duration: 0.22 }}
+                      >
+                        {checked ? <CheckIcon size={14} /> : null}
+                      </motion.span>
+                    </motion.button>
+                  );
+                })}
+              </div>
             )}
           </div>
         </div>
@@ -263,22 +247,32 @@ export function ServicesPage() {
               {selected.length} Service{selected.length === 1 ? "" : "s"} Selected
             </strong>
             {selected.length > 0 ? (
-              <span className="selection-summary-line">
-                ~{totalDuration} min · Total <span className="price-animate">₹{total}</span>
-              </span>
+              <div className="selection-total-row">
+                <motion.span
+                  className="price-animate"
+                  key={total}
+                  initial={{ scale: 0.88, y: 4, opacity: 0.6 }}
+                  animate={{ scale: 1, y: 0, opacity: 1 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  {`₹${total}`}
+                </motion.span>
+                <span className="duration-subtext">· {totalDuration} mins</span>
+              </div>
             ) : (
-              <span>Select services to continue</span>
+              <span className="selection-empty-hint">Select services to continue</span>
             )}
           </div>
-          <button
+          <motion.button
             className="primary-button compact"
             type="button"
             disabled={selected.length === 0}
             onClick={() => navigate(`/s/${salonSlug}/details`)}
+            whileTap={{ scale: 0.98 }}
           >
             <span>Continue</span>
             <ArrowRightIcon size={16} />
-          </button>
+          </motion.button>
         </div>
       </div>
     </main>
