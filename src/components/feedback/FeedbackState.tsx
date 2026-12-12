@@ -1,3 +1,5 @@
+import { AlertCircleIcon, RefreshIcon } from "../icons/Icons";
+
 export function FeedbackState({
   title,
   message,
@@ -10,10 +12,20 @@ export function FeedbackState({
   return (
     <main className="feedback-page">
       <div className="feedback-card">
-        <div className="feedback-icon" aria-hidden="true">!</div>
+        <div className="feedback-mark" aria-hidden="true">
+          <span className="feedback-brand">Thryve</span>
+        </div>
+        <div className="feedback-icon" aria-hidden="true">
+          <AlertCircleIcon size={24} />
+        </div>
         <h1>{title}</h1>
         <p>{message}</p>
-        {retry ? <button className="primary-button" type="button" onClick={retry}>Try Again</button> : null}
+        {retry ? (
+          <button className="primary-button full-width" type="button" onClick={retry}>
+            <RefreshIcon size={16} />
+            <span>Try Again</span>
+          </button>
+        ) : null}
       </div>
     </main>
   );
