@@ -581,10 +581,8 @@ export function SalonLanding() {
               animate="visible"
             >
               <div className="section-heading">
-                <div>
-                  <p className="eyebrow">THE TEAM</p>
-                  <h2>Barber availability</h2>
-                </div>
+                <h2>Barber availability</h2>
+                <span className="section-meta-count">{salon.barbers.length} stylists</span>
               </div>
               <div className="barber-grid">
                 {salon.barbers.map((barber) => (
@@ -627,10 +625,7 @@ export function SalonLanding() {
               animate="visible"
             >
               <div className="section-heading">
-                <div>
-                  <p className="eyebrow">THE SALON MENU</p>
-                  <h2>Popular services</h2>
-                </div>
+                <h2>Popular services</h2>
                 <button
                   type="button"
                   className="inline-link"
@@ -642,7 +637,15 @@ export function SalonLanding() {
               </div>
               <div className="editorial-menu-list">
                 {services.slice(0, 3).map((service) => (
-                  <article className="landing-service" key={service.id}>
+                  <article
+                    className="landing-service"
+                    key={service.id}
+                    onClick={() =>
+                      navigate(
+                        `/s/${salonSlug}/services?category=${encodeURIComponent(service.category)}`,
+                      )
+                    }
+                  >
                     <div className="landing-service-copy">
                       <div className="landing-service-top">
                         <h3>{service.name}</h3>
@@ -662,10 +665,7 @@ export function SalonLanding() {
           {salon.phone || salon.contactEmail ? (
             <section className="salon-contact" aria-label="Salon contact">
               <div className="section-heading">
-                <div>
-                  <p className="eyebrow">CONCIERGE</p>
-                  <h2>Questions? Get in touch</h2>
-                </div>
+                <h2>Questions? Get in touch</h2>
               </div>
               <div className="contact-links">
                 {salon.phone ? (

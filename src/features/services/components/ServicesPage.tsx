@@ -132,6 +132,7 @@ export function ServicesPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
           >
+            <span className="step-kicker">Step 1 of 2 · Menu</span>
             <h1>Select Services</h1>
             <p>Choose one or more services to join the queue.</p>
           </motion.div>
