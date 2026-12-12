@@ -1,5 +1,5 @@
 :root {
-  /* Core Canvas & Surfaces (Matching Screenshot Soft Lavender-White System) */
+  /* Core Canvas & Surfaces */
   --color-bg: #f3effb;
   --color-bg-subtle: #ede8f7;
   --color-surface: #ffffff;
@@ -54,11 +54,10 @@
   --radius-panel: 26px;
   --radius-pill: 999px;
 
-  /* Shadows & Shading */
+  /* Shadows */
   --shadow-subtle: 0 2px 8px rgba(30, 27, 46, 0.04);
   --shadow-card: 0 8px 24px -6px rgba(45, 34, 84, 0.08), 0 1px 3px rgba(30, 27, 46, 0.04);
   --shadow-elevated: 0 20px 48px -12px rgba(35, 27, 56, 0.14);
-  --shadow-sticky: 0 -8px 24px -6px rgba(35, 27, 56, 0.07);
   --shadow-cta: 0 10px 24px -4px rgba(91, 67, 158, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 
   /* Motion */
@@ -136,8 +135,8 @@ button:disabled {
 }
 
 *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 
 *::-webkit-scrollbar-track {
@@ -150,7 +149,7 @@ button:disabled {
 }
 
 /* ==========================================================================
-   SHELL & SOFT LAVENDER ATMOSPHERIC BACKGROUND
+   SHELL & ATMOSPHERIC BACKGROUND
    ========================================================================== */
 .screen {
   min-height: 100dvh;
@@ -164,7 +163,7 @@ button:disabled {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  background: var(--color-surface);
+  background: #faf8fe;
   position: relative;
 }
 
@@ -221,15 +220,16 @@ button:disabled {
 }
 
 /* ==========================================================================
-   APP HEADER (Default & Overlay over Dark Hero)
+   APP HEADER
    ========================================================================== */
 .app-header {
   position: sticky;
   top: 0;
   z-index: 20;
-  padding: 14px var(--space-md) 10px;
-  background: rgba(255, 255, 255, 0.78);
+  padding: 13px var(--space-md) 10px;
+  background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(232, 226, 244, 0.65);
 }
 
 .app-header--overlay {
@@ -237,6 +237,7 @@ button:disabled {
   z-index: 3;
   background: transparent;
   backdrop-filter: none;
+  border-bottom: 0;
   padding: 16px var(--space-md) 10px;
 }
 
@@ -262,7 +263,7 @@ button:disabled {
   place-items: center;
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.94);
   color: var(--color-text);
   transition: transform var(--duration-fast) var(--ease-out), background-color var(--duration-fast);
 }
@@ -331,7 +332,7 @@ button:disabled {
   padding: 0 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   color: var(--color-primary);
   font-size: 12px;
   font-weight: 700;
@@ -488,7 +489,6 @@ button:disabled {
   transform: scale(0.985);
 }
 
-/* Shimmer sweep across primary CTAs */
 .cta-shimmer::after {
   content: "";
   position: absolute;
@@ -496,12 +496,7 @@ button:disabled {
   left: -75%;
   width: 50%;
   height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.24),
-    transparent
-  );
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
   transform: skewX(-20deg);
   animation: ctaSweep 4.2s ease-in-out infinite;
   pointer-events: none;
@@ -553,10 +548,6 @@ button:disabled {
   font-size: 13px;
 }
 
-.compact {
-  min-width: 126px;
-}
-
 .full-width {
   width: 100%;
 }
@@ -601,21 +592,35 @@ button:disabled {
 }
 
 /* ==========================================================================
-   SCREEN 1: SALON LANDING (Dark Photo Hero + Floating 4-Tile Strip + White Status Card)
+   SCREEN 1: ZOMATO / SWIGGY STOREFRONT SALON LANDING
    ========================================================================== */
-.salon-hero {
+.landing-scroll-body {
+  flex: 1;
+  padding: 14px var(--space-md) var(--space-lg);
+}
+
+.venue-hero-card {
+  margin-bottom: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.venue-banner {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 292px;
-  padding-bottom: 50px;
+  min-height: 196px;
+  padding: 14px 16px 16px;
   background: linear-gradient(145deg, #2d234a 0%, #19132b 100%);
   color: #ffffff;
   overflow: hidden;
 }
 
-.salon-hero-photo {
+.venue-banner-photo {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -624,36 +629,35 @@ button:disabled {
   object-position: center 45%;
 }
 
-.salon-hero-scrim {
+.venue-banner-scrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(28, 21, 48, 0.72) 0%,
-    rgba(35, 27, 56, 0.38) 45%,
-    rgba(25, 19, 43, 0.9) 100%
+    rgba(28, 21, 48, 0.42) 0%,
+    rgba(35, 27, 56, 0.25) 40%,
+    rgba(24, 18, 42, 0.92) 100%
   );
 }
 
-.salon-hero-copy {
+.venue-banner-top,
+.venue-banner-bottom {
   position: relative;
   z-index: 2;
-  padding: 18px var(--space-md) 0;
 }
 
-.salon-hero-identity {
+.venue-banner-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
-  margin-bottom: 12px;
 }
 
 .salon-hero-logo {
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   background: rgba(255, 255, 255, 0.94);
   object-fit: cover;
 }
@@ -685,7 +689,7 @@ button:disabled {
 }
 
 .queue-badge.is-closed {
-  background: rgba(25, 19, 43, 0.6);
+  background: rgba(25, 19, 43, 0.65);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: #ffffff;
 }
@@ -701,13 +705,12 @@ button:disabled {
   background: #f4b756;
 }
 
-.salon-hero-copy h1 {
+.venue-banner-bottom h1 {
   margin: 0;
   color: #ffffff;
   font-family: var(--font-display);
-  font-size: clamp(28px, 7.5vw, 34px);
+  font-size: clamp(24px, 6.8vw, 30px);
   font-weight: 700;
-  font-optical-sizing: auto;
   line-height: 1.08;
   letter-spacing: -0.03em;
   overflow-wrap: anywhere;
@@ -717,187 +720,220 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 5px;
-  margin: 7px 0 0;
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 13px;
-}
-
-.salon-description {
   margin: 6px 0 0;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 12px;
-  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 12.5px;
 }
 
-.landing-body {
-  position: relative;
-  z-index: 3;
-  flex: 1;
-  margin-top: -22px;
-  padding: 0 var(--space-md) var(--space-lg);
-  border-radius: 26px 26px 0 0;
-  background: linear-gradient(180deg, #f7f4fd 0%, #ffffff 36%);
-  box-shadow: 0 -8px 24px rgba(25, 19, 43, 0.14);
-}
-
-/* Floating 4-Card Category Row overlapping Sheet Seam */
-.quick-category-row {
+/* Swiggy-Style 3-Cell Live Pulse Bar inside Venue Card */
+.venue-pulse-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: -24px;
-  margin-bottom: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #ffffff;
 }
 
-.quick-category-card {
+.venue-pulse-cell {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px;
+  min-width: 0;
+}
+
+.venue-pulse-cell + .venue-pulse-cell {
+  border-left: 1px solid var(--color-border);
+}
+
+.venue-pulse-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-primary);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.venue-pulse-cell strong {
+  margin-top: 5px;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.venue-pulse-cell small {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.venue-bio {
+  margin: 0 0 16px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Swiggy/Zomato Horizontal Category Stories */
+.story-categories-section,
+.barber-availability-section,
+.landing-service-preview,
+.salon-contact {
+  margin-bottom: 22px;
+}
+
+.story-carousel {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scroll-snap-type: x proximity;
+}
+
+.story-category-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 78px;
-  padding: 10px 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: #ffffff;
-  color: var(--color-text);
+  gap: 7px;
+  flex: 0 0 74px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  scroll-snap-align: start;
+}
+
+.story-thumb {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 2px solid #ffffff;
   box-shadow: var(--shadow-card);
-  transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
-}
-
-.quick-category-card:hover {
-  border-color: var(--color-border-accent);
-  box-shadow: 0 10px 24px -6px rgba(91, 67, 158, 0.18);
-}
-
-.quick-category-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border-radius: 10px;
   background: var(--color-surface-lavender);
+  display: grid;
+  place-items: center;
   color: var(--color-primary);
+  transition: transform var(--duration-fast) var(--ease-out);
 }
 
-.quick-category-label {
-  font-size: 11px;
-  font-weight: 600;
+.story-category-item:hover .story-thumb {
+  transform: translateY(-2px);
+}
+
+.story-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.story-label {
   color: var(--color-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
 
-/* White Status Card matching Screenshot #1 */
-.salon-status-card {
-  margin-bottom: var(--space-lg);
-  padding: 16px;
+/* Horizontal Stylist Story Strip */
+.barber-story-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scroll-snap-type: x proximity;
+}
+
+.barber-story-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  flex: 0 0 122px;
+  padding: 12px 10px;
   border: 1px solid var(--color-border);
-  border-radius: 20px;
+  border-radius: 18px;
   background: #ffffff;
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-subtle);
+  scroll-snap-align: start;
 }
 
-.salon-status-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.open-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.open-pill.is-open {
-  background: var(--color-success-light);
-  color: var(--color-success);
-}
-
-.open-pill.is-closed {
-  background: var(--color-warning-light);
-  color: var(--color-warning);
-}
-
-.open-pill i {
-  width: 6px;
-  height: 6px;
+.barber-story-ring {
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
-  background: currentColor;
+  padding: 2.5px;
+  border: 2px solid var(--color-border-strong);
+  margin-bottom: 8px;
+  overflow: hidden;
 }
 
-.hours-summary {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
+.barber-story-ring.status-ring-available {
+  border-color: var(--color-success);
 }
 
-.salon-status-rows {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 16px;
+.barber-story-ring.status-ring-busy {
+  border-color: var(--color-warning);
 }
 
-.salon-status-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 11px 0;
+.barber-story-ring img,
+.barber-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
 }
 
-.salon-status-row + .salon-status-row {
-  border-top: 1px solid var(--color-border);
+.barber-avatar {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: 16px;
+  font-weight: 800;
 }
 
-.salon-status-row-left {
+.barber-story-card h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barber-status {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.salon-status-row-left svg {
-  color: var(--color-primary);
-  flex: 0 0 auto;
-}
-
-.salon-status-row-right {
-  text-align: right;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.salon-status-row-right strong {
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.salon-status-row-right small {
+  justify-content: center;
+  gap: 4px;
+  margin: 4px 0 0;
   color: var(--color-text-muted);
   font-size: 11px;
+  line-height: 1.25;
 }
 
-.dock-status-note {
-  margin: 10px 0 0;
-  color: var(--color-text-muted);
-  font-size: 12px;
-  text-align: center;
+.barber-status-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 6px;
+  border-radius: 50%;
+  background: var(--color-text-subtle);
+}
+
+.barber-status-available .barber-status-dot {
+  background: var(--color-success);
+}
+
+.barber-status-busy .barber-status-dot {
+  background: var(--color-warning);
 }
 
 /* Active Queue Callout Card */
@@ -971,182 +1007,163 @@ button:disabled {
   font-weight: 700;
 }
 
-/* Barber Grid & Popular Services */
-.barber-availability-section,
-.landing-service-preview,
-.salon-contact {
-  margin-bottom: var(--space-lg);
-}
-
-.barber-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-@media (max-width: 359px) {
-  .barber-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.barber-card {
+/* ==========================================================================
+   ZOMATO / SWIGGY SPLIT MENU CARDS (Used on Landing Preview & Select Services)
+   ========================================================================== */
+.swiggy-preview-list,
+.service-group-items {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: var(--shadow-subtle);
-  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.barber-avatar-wrap {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
-  border-radius: 50%;
-  padding: 2px;
-  border: 1.5px solid var(--color-border-strong);
-  overflow: hidden;
-}
-
-.barber-avatar-wrap.status-ring-available {
-  border-color: var(--color-success);
-}
-
-.barber-avatar-wrap.status-ring-busy {
-  border-color: var(--color-warning);
-}
-
-.barber-avatar-wrap img,
-.barber-avatar {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  display: grid;
-  place-items: center;
-}
-
-.barber-avatar {
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-  font-size: 14px;
-  font-weight: 800;
-}
-
-.barber-info {
-  min-width: 0;
-  flex: 1;
-}
-
-.barber-card h3 {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.barber-status {
+.swiggy-menu-card {
   display: flex;
-  align-items: center;
-  gap: 5px;
-  margin: 2px 0 0;
-  color: var(--color-text-muted);
-  font-size: 11px;
-}
-
-.barber-status-dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 6px;
-  border-radius: 50%;
-  background: var(--color-text-subtle);
-}
-
-.barber-status-available .barber-status-dot {
-  background: var(--color-success);
-}
-
-.barber-status-busy .barber-status-dot {
-  background: var(--color-warning);
-}
-
-.editorial-menu-list {
-  border: 1px solid var(--color-border);
-  border-radius: 18px;
-  background: #ffffff;
-  box-shadow: var(--shadow-subtle);
-  overflow: hidden;
-}
-
-.landing-service {
-  display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   justify-content: space-between;
-  gap: var(--space-md);
-  padding: 14px var(--space-md);
+  gap: 14px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: #ffffff;
+  color: inherit;
+  text-align: left;
+  box-shadow: var(--shadow-subtle);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.swiggy-menu-card.is-preview {
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
-.landing-service:hover {
-  background: #faf8fe;
+.swiggy-menu-card:hover {
+  border-color: var(--color-border-accent);
+  box-shadow: var(--shadow-card);
 }
 
-.landing-service + .landing-service {
-  border-top: 1px solid var(--color-border);
+.swiggy-menu-card.selected {
+  border-color: var(--color-primary);
+  background: linear-gradient(135deg, #ffffff 0%, #f5f0fd 100%);
+  box-shadow: 0 8px 22px -6px rgba(91, 67, 158, 0.2), 0 0 0 1px var(--color-primary);
 }
 
-.landing-service-copy {
+.swiggy-menu-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
   flex: 1;
 }
 
-.landing-service-top {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.landing-service h3 {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.service-duration-chip {
+.swiggy-category-pill {
+  align-self: flex-start;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   background: var(--color-surface-lavender);
   color: var(--color-primary);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.landing-service p {
-  margin: 4px 0 0;
+.swiggy-menu-copy h3,
+.service-title {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.swiggy-price-duration {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.service-price {
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.service-duration-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--color-text-muted);
   font-size: 12px;
+  font-weight: 500;
+}
+
+.swiggy-menu-desc,
+.service-description {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.service-price {
-  flex: 0 0 auto;
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.swiggy-menu-media {
+  position: relative;
+  width: 98px;
+  flex: 0 0 98px;
+  padding-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.swiggy-menu-photo {
+  width: 98px;
+  height: 86px;
+  border-radius: 14px;
+  object-fit: cover;
+  display: block;
+  background: var(--color-bg-subtle);
+}
+
+.swiggy-add-badge,
+.swiggy-add-pill {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 74px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border-accent);
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  box-shadow: 0 4px 12px rgba(45, 34, 84, 0.14);
+  white-space: nowrap;
+}
+
+.swiggy-add-pill.is-added {
+  border-color: transparent;
+  background: linear-gradient(180deg, var(--color-primary-top), var(--color-primary-bottom));
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(91, 67, 158, 0.34);
 }
 
 .landing-empty {
@@ -1196,9 +1213,68 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.floating-bottom-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  padding: 12px var(--space-md) max(14px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(250, 248, 254, 0) 0%, #faf8fe 28%);
+}
+
+.dock-status-note {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
 /* ==========================================================================
-   SCREEN 2: SELECT SERVICES
+   SCREEN 2: SEARCH, FILTERS & SWIGGY FLOATING CART BAR
    ========================================================================== */
+.menu-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-bottom: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: var(--shadow-subtle);
+  color: var(--color-text-muted);
+}
+
+.menu-search-bar:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+
+.menu-search-bar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 13.5px;
+}
+
+.menu-search-bar input::placeholder {
+  color: var(--color-text-subtle);
+}
+
+.search-clear-btn {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+}
+
 .category-pills {
   display: flex;
   gap: 8px;
@@ -1251,115 +1327,35 @@ button:disabled {
 .service-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 18px;
 }
 
-.service-group-items {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.service-card {
+.menu-group-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 18px;
-  background: #ffffff;
-  color: inherit;
-  text-align: left;
-  box-shadow: var(--shadow-subtle);
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    background-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
+  justify-content: space-between;
+  margin-bottom: 10px;
 }
 
-.service-card:hover {
-  border-color: var(--color-border-accent);
-  box-shadow: var(--shadow-card);
-}
-
-.service-card.selected {
-  border-color: var(--color-primary);
-  background: linear-gradient(135deg, #ffffff 0%, #f6f2fd 100%);
-  box-shadow: 0 6px 20px -4px rgba(91, 67, 158, 0.18), 0 0 0 1px var(--color-primary);
-}
-
-.service-photo-wrapper {
-  width: 62px;
-  height: 62px;
-  flex: 0 0 62px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--color-bg-subtle);
-}
-
-.service-photo {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.service-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  flex: 1;
-}
-
-.service-title {
+.menu-group-header h2 {
+  margin: 0;
   color: var(--color-text);
-  font-size: 15px;
+  font-family: var(--font-display);
+  font-size: 16px;
   font-weight: 700;
-  line-height: 1.25;
 }
 
-.service-description {
-  color: var(--color-text-muted);
-  font-size: 12px;
-  line-height: 1.4;
+.menu-group-header span {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-lavender);
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 700;
 }
 
-.service-meta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 3px;
-  color: var(--color-text-muted);
-  font-size: 12px;
-}
-
-.service-meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.service-check {
-  display: grid;
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
-  place-items: center;
-  border: 1.5px solid var(--color-border-strong);
-  border-radius: 7px;
-  background: #ffffff;
-  color: #ffffff;
-}
-
-.service-check.checked {
-  border-color: var(--color-primary);
-  background: linear-gradient(180deg, var(--color-primary-top), var(--color-primary-bottom));
-  box-shadow: 0 3px 10px rgba(91, 67, 158, 0.3);
-}
-
-.sticky-action {
+/* Deep Royal-Violet Floating Cart Bar */
+.cart-dock {
   position: sticky;
   bottom: 12px;
   z-index: 15;
@@ -1369,17 +1365,25 @@ button:disabled {
   gap: var(--space-md);
   margin: auto 12px 12px;
   padding: 12px 14px;
-  border: 1px solid rgba(216, 207, 240, 0.85);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 14px 34px -8px rgba(45, 34, 84, 0.16);
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 30px -8px rgba(35, 27, 56, 0.16);
+  transition: background var(--duration-normal), border-color var(--duration-normal);
+}
+
+.cart-dock.is-ready {
+  border-color: transparent;
+  background: linear-gradient(135deg, #694eb8 0%, #483288 100%);
+  color: #ffffff;
+  box-shadow: 0 14px 32px -6px rgba(72, 50, 136, 0.45);
 }
 
 .selection-total {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
@@ -1387,6 +1391,10 @@ button:disabled {
   color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 600;
+}
+
+.cart-dock.is-ready .selection-total strong {
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .selection-total-row {
@@ -1397,15 +1405,45 @@ button:disabled {
 
 .price-animate {
   color: var(--color-text);
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+.cart-dock.is-ready .price-animate {
+  color: #ffffff;
 }
 
 .duration-subtext,
 .selection-empty-hint {
   color: var(--color-text-muted);
   font-size: 12px;
+}
+
+.cart-dock.is-ready .duration-subtext {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.cart-continue-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  font-size: 13.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.cart-dock.is-ready .cart-continue-btn {
+  background: #ffffff;
+  color: var(--color-primary);
+  box-shadow: 0 4px 12px rgba(25, 19, 43, 0.16);
 }
 
 /* Empty State */
@@ -1433,6 +1471,7 @@ button:disabled {
 
 .empty-state h2 {
   margin: 0 0 6px;
+  font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
 }
@@ -1452,17 +1491,17 @@ button:disabled {
 }
 
 .selection-limit-note {
-  margin: 0 0 8px;
+  margin: 0;
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--color-warning-light);
   color: var(--color-warning);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* ==========================================================================
-   SCREEN 3: YOUR DETAILS
+   SCREEN 3: CHECKOUT / YOUR DETAILS
    ========================================================================== */
 .details-form {
   display: flex;
@@ -1475,7 +1514,7 @@ button:disabled {
   padding: 14px 16px;
   border: 1px solid var(--color-border);
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.9);
+  background: #ffffff;
   box-shadow: var(--shadow-subtle);
 }
 
@@ -1526,7 +1565,7 @@ button:disabled {
 .review-total {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--color-border);
+  border-top: 1px dashed var(--color-border-strong);
   font-weight: 700;
 }
 
@@ -1631,12 +1670,14 @@ button:disabled {
   font-weight: 600;
 }
 
-/* WhatsApp Purple Square Checkbox Row matching Screenshot #3 */
 .whatsapp-consent {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: #ffffff;
   color: var(--color-text);
   font-size: 13px;
   font-weight: 600;
@@ -1734,7 +1775,6 @@ button:disabled {
   font-size: 11px;
 }
 
-/* Soft Lavender Privacy Pill Box */
 .privacy-note {
   display: flex;
   align-items: center;
@@ -1801,7 +1841,7 @@ button:disabled {
 }
 
 /* ==========================================================================
-   SCREEN 4: CONFIRMATION, CELEBRATION BURST & LAVENDER PERFORATED TICKET
+   SCREEN 4: CONFIRMATION & WALLET-PASS TICKET
    ========================================================================== */
 .confirmation-content,
 .active-booking-content {
@@ -1890,7 +1930,6 @@ button:disabled {
   margin: 0 auto 14px;
 }
 
-/* Signature Wallet-Pass Lavender Ticket Card */
 .ticket-pass {
   position: relative;
   margin: var(--space-lg) 0 var(--space-md);
@@ -1909,12 +1948,7 @@ button:disabled {
   left: 0;
   width: 45%;
   height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.42),
-    transparent
-  );
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
   transform: skewX(-22deg);
   pointer-events: none;
   z-index: 3;
@@ -2017,7 +2051,7 @@ button:disabled {
 .ticket-services {
   padding: 12px var(--space-md);
   border-top: 1px solid #d7caef;
-  background: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.5);
   text-align: left;
 }
 
@@ -2155,7 +2189,7 @@ button:disabled {
 }
 
 /* ==========================================================================
-   SCREEN 5: LIVE TRACKING (Dark Photo Glass Hero + Overlapping White Sheet)
+   SCREEN 5: LIVE TRACKING
    ========================================================================== */
 .queue-overview {
   position: relative;
@@ -2297,7 +2331,6 @@ button:disabled {
   text-align: right;
 }
 
-/* Glassmorphic Stats Tray inside Dark Hero */
 .tracking-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2346,19 +2379,17 @@ button:disabled {
   font-size: 10px;
 }
 
-/* Overlapping White Sheet Body */
 .tracking-body {
   position: relative;
   z-index: 3;
   flex: 1;
   margin-top: -20px;
   padding: 20px var(--space-md) var(--space-lg);
-  border-radius: 24px 24px 0 0;
+  border-radius: 26px 26px 0 0;
   background: #ffffff;
   box-shadow: 0 -6px 24px rgba(25, 19, 43, 0.12);
 }
 
-/* Progress Timeline */
 .timeline {
   position: relative;
   display: grid;
@@ -2616,7 +2647,6 @@ button:disabled {
   margin-top: 10px;
 }
 
-/* My Queue Empty State */
 .queue-empty-wrap {
   flex: 1;
   display: grid;
@@ -2651,8 +2681,9 @@ button:disabled {
 
 .queue-empty-state h1 {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .queue-empty-state p:not(.eyebrow) {
@@ -2694,8 +2725,9 @@ button:disabled {
 }
 
 .feedback-brand {
+  font-family: var(--font-display);
   font-size: 16px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
@@ -2713,8 +2745,9 @@ button:disabled {
 .feedback-card h1 {
   margin: 0;
   color: var(--color-text);
+  font-family: var(--font-display);
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .feedback-card p {
@@ -2723,7 +2756,6 @@ button:disabled {
   font-size: 13px;
 }
 
-/* Kinetic Orbital Loader */
 .kinetic-orb-stage {
   position: relative;
   display: grid;
@@ -2791,7 +2823,6 @@ button:disabled {
   background: linear-gradient(90deg, var(--color-primary-top), #a892eb, var(--color-primary-bottom));
 }
 
-/* Skeleton Loaders */
 @keyframes shimmer {
   0% {
     background-position: 200% 0;

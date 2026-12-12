@@ -16,9 +16,7 @@ import { AppHeader } from "../../../components/layout/AppHeader";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
 import {
   ArrowRightIcon,
-  BeardIcon,
   ClockIcon,
-  FacialIcon,
   MailIcon,
   MapPinIcon,
   MoreDotsIcon,
@@ -26,7 +24,7 @@ import {
   ScissorsIcon,
   UsersIcon,
 } from "../../../components/icons/Icons";
-import { SALON_HERO_IMAGE, getInitials } from "../../../lib/media/salonMedia";
+import { SALON_HERO_IMAGE, getCategoryImage, getInitials } from "../../../lib/media/salonMedia";
 
 function formatTime(value: string) {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value);
@@ -61,13 +59,6 @@ function categoryLabel(category: string) {
   if (normalized.includes("skin")) return "Facial";
   if (normalized.includes("hair")) return "Haircut";
   return category;
-}
-
-function getCategoryGlyph(category: string) {
-  const normalized = category.toLowerCase();
-  if (normalized.includes("beard") || normalized.includes("shave")) return <BeardIcon size={20} />;
-  if (normalized.includes("skin") || normalized.includes("facial")) return <FacialIcon size={20} />;
-  return <ScissorsIcon size={20} />;
 }
 
 function getQueueStatusLabel(status: QueueAvailability["status"]) {
@@ -116,11 +107,11 @@ function SalonLandingSkeleton() {
 }
 
 const cardReveal = {
-  hidden: { opacity: 0, y: 14 },
+  hidden: { opacity: 0, y: 12 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.36, ease: [0.22, 1, 0.36, 1] as const },
+    transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] as const },
   },
 };
 
@@ -315,96 +306,85 @@ export function SalonLanding() {
   return (
     <main className="screen landing-screen">
       <div className="phone-shell landing-shell">
-        {/* Full-Bleed Dark Plum-Violet Hero matching screenshot */}
-        <section className={`salon-hero ${heroImageFailed ? "is-fallback" : ""}`}>
-          {!heroImageFailed ? (
-            <img
-              src={SALON_HERO_IMAGE}
-              alt=""
-              className="salon-hero-photo"
-              onError={() => setHeroImageFailed(true)}
-            />
-          ) : null}
-          <div className="salon-hero-scrim" aria-hidden="true" />
+        {/* Top Storefront Header */}
+        <AppHeader
+          salonSlug={salonSlug}
+          queueTokenNumber={activeTrackedVisit ? trackedVisit.tokenNumber : undefined}
+        />
 
-          <AppHeader
-            variant="overlay"
-            salonSlug={salonSlug}
-            queueTokenNumber={activeTrackedVisit ? trackedVisit.tokenNumber : undefined}
-          />
-
-          <motion.div
-            className="salon-hero-copy"
-            initial={{ opacity: 0, y: 12 }}
+        <div className="landing-scroll-body">
+          {/* Zomato/Swiggy Style Rounded Venue Showcase Card */}
+          <motion.section
+            className="venue-hero-card"
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="salon-hero-identity">
-              {salon.logoUrl ? (
-                <img className="salon-hero-logo" src={salon.logoUrl} alt={`${salon.name} logo`} />
-              ) : (
-                <span className="salon-hero-logo salon-hero-initials" aria-hidden="true">
-                  {initials}
+            <div className={`venue-banner ${heroImageFailed ? "is-fallback" : ""}`}>
+              {!heroImageFailed ? (
+                <img
+                  src={SALON_HERO_IMAGE}
+                  alt=""
+                  className="venue-banner-photo"
+                  onError={() => setHeroImageFailed(true)}
+                />
+              ) : null}
+              <div className="venue-banner-scrim" aria-hidden="true" />
+              <div className="venue-banner-top">
+                {salon.logoUrl ? (
+                  <img className="salon-hero-logo" src={salon.logoUrl} alt={`${salon.name} logo`} />
+                ) : (
+                  <span className="salon-hero-logo salon-hero-initials" aria-hidden="true">
+                    {initials}
+                  </span>
+                )}
+                <span className={`queue-badge ${queue.acceptingEntries ? "is-open" : "is-closed"}`}>
+                  <i aria-hidden="true" />
+                  {getQueueStatusLabel(queue.status)}
                 </span>
-              )}
-              <span className={`queue-badge ${queue.acceptingEntries ? "is-open" : "is-closed"}`}>
-                <i aria-hidden="true" />
-                {getQueueStatusLabel(queue.status)}
-              </span>
+              </div>
+              <div className="venue-banner-bottom">
+                <h1>{salon.name}</h1>
+                {address ? (
+                  <p className="salon-location">
+                    <MapPinIcon size={14} />
+                    <span>{address}</span>
+                  </p>
+                ) : null}
+              </div>
             </div>
 
-            <h1>{salon.name}</h1>
-            {address ? (
-              <p className="salon-location">
-                <MapPinIcon size={14} />
-                <span>{address}</span>
-              </p>
-            ) : null}
-            {salon.description ? <p className="salon-description">{salon.description}</p> : null}
-          </motion.div>
-        </section>
-
-        <div className="landing-body">
-          {/* Floating 4-Card Quick Category Row overlapping Hero Seam */}
-          {categories.length > 0 ? (
-            <motion.section
-              className="quick-category-row"
-              aria-label="Browse services"
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.08 }}
-            >
-              {categories.slice(0, 3).map((category) => (
-                <motion.button
-                  key={category}
-                  type="button"
-                  className="quick-category-card"
-                  onClick={() =>
-                    navigate(`/s/${salonSlug}/services?category=${encodeURIComponent(category)}`)
-                  }
-                  whileHover={{ y: -3 }}
-                  whileTap={{ scale: 0.96 }}
-                >
-                  <span className="quick-category-icon" aria-hidden="true">
-                    {getCategoryGlyph(category)}
-                  </span>
-                  <span className="quick-category-label">{categoryLabel(category)}</span>
-                </motion.button>
-              ))}
-              <motion.button
-                type="button"
-                className="quick-category-card"
-                onClick={() => navigate(`/s/${salonSlug}/services`)}
-                whileHover={{ y: -3 }}
-                whileTap={{ scale: 0.96 }}
-              >
-                <span className="quick-category-icon" aria-hidden="true">
-                  <MoreDotsIcon size={20} />
+            {/* Swiggy-style 3-Metric Pulse Bar directly docked below Banner */}
+            <div className="venue-pulse-bar" aria-label="Current salon status">
+              <div className="venue-pulse-cell">
+                <span className="venue-pulse-label">
+                  <ClockIcon size={13} />
+                  Today
                 </span>
-                <span className="quick-category-label">More</span>
-              </motion.button>
-            </motion.section>
-          ) : null}
+                <strong>{today.close ? `Until ${today.close}` : today.label}</strong>
+                <small>{queue.acceptingEntries ? "Open now" : getQueueStatusLabel(queue.status)}</small>
+              </div>
+              <div className="venue-pulse-cell">
+                <span className="venue-pulse-label">
+                  <ScissorsIcon size={13} />
+                  Active barbers
+                </span>
+                <strong>{queue.activeBarbers}</strong>
+                <small>{barberAvailabilitySummary}</small>
+                <small>{registeredBarbers} registered</small>
+              </div>
+              <div className="venue-pulse-cell">
+                <span className="venue-pulse-label">
+                  <UsersIcon size={13} />
+                  In queue
+                </span>
+                <strong>{queue.waitingCount}</strong>
+                <small>customers waiting</small>
+              </div>
+            </div>
+          </motion.section>
+
+          {salon.description ? <p className="venue-bio">{salon.description}</p> : null}
 
           {trackingCheckError ? (
             <p className="queue-availability-note" role="alert">
@@ -484,94 +464,51 @@ export function SalonLanding() {
             </p>
           ) : null}
 
-          {/* Main Salon Status Card + Primary CTA matching Screenshot #1 */}
-          <motion.section
-            className="salon-status-card"
-            aria-label="Current salon status"
-            variants={cardReveal}
-            initial="hidden"
-            animate="visible"
-          >
-            <div className="salon-status-card-head">
-              <span className={`open-pill ${queue.acceptingEntries ? "is-open" : "is-closed"}`}>
-                <i aria-hidden="true" />
-                {queue.acceptingEntries ? "Open Now" : getQueueStatusLabel(queue.status)}
-              </span>
-              <span className="hours-summary">
-                {today.close ? `Closes at ${today.close}` : today.label}
-              </span>
-            </div>
-
-            <div className="salon-status-rows">
-              <div className="salon-status-row">
-                <div className="salon-status-row-left">
-                  <ClockIcon size={16} />
-                  <span>Today</span>
-                </div>
-                <div className="salon-status-row-right">
-                  <strong>{today.close ? `Until ${today.close}` : today.label}</strong>
-                </div>
+          {/* Swiggy/Zomato Horizontal Photo Category Stories */}
+          {categories.length > 0 ? (
+            <section className="story-categories-section" aria-label="Browse services">
+              <div className="section-heading">
+                <h2>Explore menu</h2>
+                <button
+                  type="button"
+                  className="inline-link"
+                  onClick={() => navigate(`/s/${salonSlug}/services`)}
+                >
+                  Full menu
+                  <ArrowRightIcon size={14} />
+                </button>
               </div>
-
-              <div className="salon-status-row">
-                <div className="salon-status-row-left">
-                  <ScissorsIcon size={16} />
-                  <span>Active barbers</span>
-                </div>
-                <div className="salon-status-row-right">
-                  <strong>{queue.activeBarbers}</strong>
-                  <small>{barberAvailabilitySummary}</small>
-                  <small>{registeredBarbers} registered</small>
-                </div>
+              <div className="story-carousel">
+                {categories.map((category) => (
+                  <button
+                    key={category}
+                    type="button"
+                    className="story-category-item"
+                    onClick={() =>
+                      navigate(`/s/${salonSlug}/services?category=${encodeURIComponent(category)}`)
+                    }
+                  >
+                    <span className="story-thumb">
+                      <img src={getCategoryImage(category)} alt="" loading="lazy" />
+                    </span>
+                    <span className="story-label">{categoryLabel(category)}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="story-category-item"
+                  onClick={() => navigate(`/s/${salonSlug}/services`)}
+                >
+                  <span className="story-thumb is-all">
+                    <MoreDotsIcon size={20} />
+                  </span>
+                  <span className="story-label">All</span>
+                </button>
               </div>
+            </section>
+          ) : null}
 
-              <div className="salon-status-row">
-                <div className="salon-status-row-left">
-                  <UsersIcon size={16} />
-                  <span>Customers in queue</span>
-                </div>
-                <div className="salon-status-row-right">
-                  <strong>{queue.waitingCount}</strong>
-                  <small>customers waiting</small>
-                </div>
-              </div>
-            </div>
-
-            <motion.button
-              className="primary-button full-width cta-shimmer"
-              type="button"
-              disabled={
-                (!activeTrackedVisit && !hasServices) ||
-                trackingCheckLoading ||
-                Boolean(trackingCheckError)
-              }
-              onClick={() =>
-                activeTrackedVisit
-                  ? navigate(`/s/${salonSlug}/queue`)
-                  : navigate(`/s/${salonSlug}/services`)
-              }
-              whileTap={{ scale: 0.985 }}
-            >
-              <span>
-                {activeTrackedVisit
-                  ? "View My Queue"
-                  : trackingCheckLoading
-                    ? "Checking My Queue…"
-                    : hasServices
-                      ? "Book Your Turn"
-                      : "No services available"}
-              </span>
-              <ArrowRightIcon size={17} />
-            </motion.button>
-
-            {!queue.acceptingEntries ? (
-              <p className="dock-status-note" role="status">
-                {getQueueStatusMessage(queue.status)}
-              </p>
-            ) : null}
-          </motion.section>
-
-          {/* Team / Barber Availability */}
+          {/* Horizontal Stylist Story Avatars */}
           {salon.barbers.length > 0 ? (
             <motion.section
               className="barber-availability-section"
@@ -584,11 +521,11 @@ export function SalonLanding() {
                 <h2>Barber availability</h2>
                 <span className="section-meta-count">{salon.barbers.length} stylists</span>
               </div>
-              <div className="barber-grid">
+              <div className="barber-story-strip">
                 {salon.barbers.map((barber) => (
-                  <article className="barber-card" key={barber.id}>
+                  <article className="barber-story-card" key={barber.id}>
                     <div
-                      className={`barber-avatar-wrap status-ring-${barber.availability.toLowerCase()}`}
+                      className={`barber-story-ring status-ring-${barber.availability.toLowerCase()}`}
                     >
                       {barber.profileImageUrl ? (
                         <img src={barber.profileImageUrl} alt="" loading="lazy" />
@@ -598,24 +535,22 @@ export function SalonLanding() {
                         </span>
                       )}
                     </div>
-                    <div className="barber-info">
-                      <h3>{barber.name ?? "Barber"}</h3>
-                      <p className={`barber-status barber-status-${barber.availability.toLowerCase()}`}>
-                        <span className="barber-status-dot" aria-hidden="true" />
-                        {barber.availability === "AVAILABLE"
-                          ? "Available"
-                          : barber.availability === "BUSY"
-                            ? "Serving a customer"
-                            : "Offline"}
-                      </p>
-                    </div>
+                    <h3>{barber.name ?? "Barber"}</h3>
+                    <p className={`barber-status barber-status-${barber.availability.toLowerCase()}`}>
+                      <span className="barber-status-dot" aria-hidden="true" />
+                      {barber.availability === "AVAILABLE"
+                        ? "Available"
+                        : barber.availability === "BUSY"
+                          ? "Serving a customer"
+                          : "Offline"}
+                    </p>
                   </article>
                 ))}
               </div>
             </motion.section>
           ) : null}
 
-          {/* Services Preview */}
+          {/* Zomato/Swiggy Split Dish/Service Cards Preview */}
           {services.length > 0 ? (
             <motion.section
               className="landing-service-preview"
@@ -635,10 +570,10 @@ export function SalonLanding() {
                   <ArrowRightIcon size={14} />
                 </button>
               </div>
-              <div className="editorial-menu-list">
+              <div className="swiggy-preview-list">
                 {services.slice(0, 3).map((service) => (
                   <article
-                    className="landing-service"
+                    className="swiggy-menu-card is-preview"
                     key={service.id}
                     onClick={() =>
                       navigate(
@@ -646,14 +581,29 @@ export function SalonLanding() {
                       )
                     }
                   >
-                    <div className="landing-service-copy">
-                      <div className="landing-service-top">
-                        <h3>{service.name}</h3>
-                        <span className="service-duration-chip">{service.estimatedDuration} min</span>
+                    <div className="swiggy-menu-copy">
+                      <span className="swiggy-category-pill">{service.category}</span>
+                      <h3>{service.name}</h3>
+                      <div className="swiggy-price-duration">
+                        <strong className="service-price">₹{service.price}</strong>
+                        <span className="service-duration-chip">
+                          <ClockIcon size={12} />
+                          {service.estimatedDuration} min
+                        </span>
                       </div>
-                      {service.description ? <p>{service.description}</p> : null}
+                      {service.description ? (
+                        <p className="swiggy-menu-desc">{service.description}</p>
+                      ) : null}
                     </div>
-                    <strong className="service-price">₹{service.price}</strong>
+                    <div className="swiggy-menu-media">
+                      <img
+                        src={getCategoryImage(service.category)}
+                        alt=""
+                        loading="lazy"
+                        className="swiggy-menu-photo"
+                      />
+                      <span className="swiggy-add-badge">Book</span>
+                    </div>
                   </article>
                 ))}
               </div>
@@ -688,6 +638,41 @@ export function SalonLanding() {
                 ) : null}
               </div>
             </section>
+          ) : null}
+        </div>
+
+        {/* Swiggy/Zomato Floating Sticky CTA Dock */}
+        <div className="floating-bottom-dock">
+          <motion.button
+            className="primary-button full-width cta-shimmer"
+            type="button"
+            disabled={
+              (!activeTrackedVisit && !hasServices) ||
+              trackingCheckLoading ||
+              Boolean(trackingCheckError)
+            }
+            onClick={() =>
+              activeTrackedVisit
+                ? navigate(`/s/${salonSlug}/queue`)
+                : navigate(`/s/${salonSlug}/services`)
+            }
+            whileTap={{ scale: 0.985 }}
+          >
+            <span>
+              {activeTrackedVisit
+                ? "View My Queue"
+                : trackingCheckLoading
+                  ? "Checking My Queue…"
+                  : hasServices
+                    ? "Book Your Turn"
+                    : "No services available"}
+            </span>
+            <ArrowRightIcon size={17} />
+          </motion.button>
+          {!queue.acceptingEntries ? (
+            <p className="dock-status-note" role="status">
+              {getQueueStatusMessage(queue.status)}
+            </p>
           ) : null}
         </div>
       </div>
