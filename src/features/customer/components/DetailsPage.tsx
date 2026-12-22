@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
-import { SilkBackdrop } from "../../../components/motion/QueueAnimations";
+import { JourneySteps } from "../../../components/layout/JourneySteps";
+import { ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -18,6 +19,7 @@ import { isActiveVisitStatus, type QueueAvailability, type SalonService } from "
 import { ApiError } from "../../../lib/api/client";
 import { salonApi } from "../../salon/api/salon.api";
 import { queueApi } from "../../queue/api/queue.api";
+import { triggerHaptic } from "../../../lib/haptics";
 
 type FieldErrors = { name?: string; phone?: string };
 
@@ -217,8 +219,12 @@ export function DetailsPage() {
       nextErrors.phone = "Enter a valid 10-digit Indian mobile number.";
     }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length) return;
+    if (Object.keys(nextErrors).length) {
+      triggerHaptic([12, 24, 12]);
+      return;
+    }
 
+    triggerHaptic(12);
     journey.setCustomerDetails({
       customerName: name.trim(),
       phone: phone.trim(),
@@ -240,62 +246,63 @@ export function DetailsPage() {
 
   return (
     <main className="screen details-screen">
-      <div className="phone-shell details-shell lavender-aura-bg">
-        <SilkBackdrop />
-        <AppHeader backTo={`/s/${salonSlug}/services`} salonSlug={salonSlug} />
+      <div className="phone-shell details-shell has-sticky-action">
+        <AppHeader
+          backTo={`/s/${salonSlug}/services`}
+          salonSlug={salonSlug}
+          title="Your Details"
+        />
 
         <form className="details-form" onSubmit={submit} noValidate>
           <div className="page-body details-body">
-            <motion.div
-              className="page-heading"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <span className="step-kicker">Step 2 of 2 · Confirm & Join</span>
+            <JourneySteps current="details" />
+
+            <ScreenReveal className="page-heading">
               <h1>Your Details</h1>
               <p>We'll use this to manage your queue.</p>
-            </motion.div>
+            </ScreenReveal>
 
             {selectedServices.length > 0 ? (
-              <section className="selection-review" aria-label="Your Selection">
-                <div className="selection-review-head">
-                  <div>
-                    <h2>Your Selection</h2>
-                    <span>
-                      {selectedServices.length} service{selectedServices.length === 1 ? "" : "s"} ·{" "}
-                      {selectedDuration} mins
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="inline-link"
-                    onClick={() => navigate(`/s/${salonSlug}/services`)}
-                  >
-                    Edit
-                  </button>
-                </div>
-                <div className="selection-review-items">
-                  {selectedServices.map((service) => (
-                    <div className="review-service" key={service.id}>
-                      <span>{service.name}</span>
-                      <strong>₹{service.price}</strong>
+              <ScreenReveal delay={0.04}>
+                <section className="selection-review" aria-label="Your Selection">
+                  <div className="selection-review-head">
+                    <div>
+                      <h2>Your Selection</h2>
+                      <span className="tabular">
+                        {selectedServices.length} service{selectedServices.length === 1 ? "" : "s"} ·{" "}
+                        {selectedDuration} mins
+                      </span>
                     </div>
-                  ))}
-                </div>
-                <div className="review-total">
-                  <span>Estimated total</span>
-                  <strong>₹{selectedTotal}</strong>
-                </div>
-              </section>
+                    <button
+                      type="button"
+                      className="inline-link"
+                      onClick={() => navigate(`/s/${salonSlug}/services`)}
+                    >
+                      Edit
+                    </button>
+                  </div>
+                  <div className="selection-review-items">
+                    {selectedServices.map((service) => (
+                      <div className="review-service" key={service.id}>
+                        <span>{service.name}</span>
+                        <strong className="tabular">₹{service.price}</strong>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="review-total">
+                    <span>Estimated total</span>
+                    <strong className="tabular">₹{selectedTotal}</strong>
+                  </div>
+                </section>
+              </ScreenReveal>
             ) : null}
 
             {existingQueueCheck ? (
-              <p className="queue-availability-note">Checking your current queue entry…</p>
+              <p className="notice-banner">Checking your current queue entry…</p>
             ) : null}
             {existingQueueError ? (
-              <p className="queue-availability-note selection-error" role="alert">
-                {existingQueueError}{" "}
+              <p className="notice-banner is-error" role="alert">
+                <span>{existingQueueError}</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -308,25 +315,25 @@ export function DetailsPage() {
               </p>
             ) : null}
             {queueLoading ? (
-              <p className="queue-availability-note">
+              <p className="notice-banner">
                 Checking whether the salon is accepting queue entries…
               </p>
             ) : null}
             {queueError ? (
-              <p role="alert" className="queue-availability-note selection-error">
-                {queueError.message}{" "}
+              <p role="alert" className="notice-banner is-error">
+                <span>{queueError.message}</span>
                 <button type="button" onClick={() => setRefresh((v) => v + 1)}>
                   Retry
                 </button>
               </p>
             ) : null}
             {queueAvailability && !queueAvailability.acceptingEntries ? (
-              <p role="status" className="queue-availability-note queue-closed-note">
+              <p role="status" className="notice-banner is-warn">
                 {getQueueStatusMessage(queueAvailability)}
               </p>
             ) : null}
 
-            <div className="form-stack">
+            <ScreenReveal delay={0.07} className="form-stack">
               <label className="field-group">
                 <span className="field-label">
                   Full Name <b>*</b>
@@ -364,7 +371,11 @@ export function DetailsPage() {
                 <span className="field-label">
                   Mobile Number <b>*</b>
                 </span>
-                <div className={`input-wrap ${errors.phone ? "error" : isValidIndianMobile(phone) ? "valid" : ""}`}>
+                <div
+                  className={`input-wrap ${
+                    errors.phone ? "error" : isValidIndianMobile(phone) ? "valid" : ""
+                  }`}
+                >
                   <span className="input-icon" aria-hidden="true">
                     <PhoneIcon size={17} />
                   </span>
@@ -394,18 +405,33 @@ export function DetailsPage() {
                 ) : null}
               </label>
 
-              <label className="whatsapp-consent" htmlFor="whatsapp-consent">
-                <input
-                  type="checkbox"
-                  className="whatsapp-checkbox"
-                  checked={journey.whatsappConsent}
-                  onChange={(event) => journey.setWhatsappConsent(event.target.checked)}
-                  id="whatsapp-consent"
-                />
-                <span className="whatsapp-mark" aria-hidden="true">
-                  <MessageCircleIcon size={16} />
+              <label className="whatsapp-switch-row" htmlFor="whatsapp-consent">
+                <span className="whatsapp-switch-copy">
+                  <span className="whatsapp-mark" aria-hidden="true">
+                    <MessageCircleIcon size={16} />
+                  </span>
+                  <span>
+                    <strong className="whatsapp-consent-text">Get queue updates on WhatsApp</strong>
+                    <small className="whatsapp-consent-sub">
+                      Receive live turn alerts directly
+                    </small>
+                  </span>
                 </span>
-                <span className="whatsapp-consent-text">Get queue updates on WhatsApp</span>
+                <span className="switch-control">
+                  <input
+                    type="checkbox"
+                    className="whatsapp-switch-input"
+                    checked={journey.whatsappConsent}
+                    onChange={(event) => {
+                      triggerHaptic(6);
+                      journey.setWhatsappConsent(event.target.checked);
+                    }}
+                    id="whatsapp-consent"
+                  />
+                  <span className="switch-track" aria-hidden="true">
+                    <span className="switch-thumb" />
+                  </span>
+                </span>
               </label>
 
               <label className="field-group notes-field">
@@ -424,22 +450,22 @@ export function DetailsPage() {
                     rows={3}
                   />
                 </div>
-                <small className="notes-counter">{notes.length}/500</small>
+                <small className="notes-counter tabular">{notes.length}/500</small>
               </label>
 
               <div className="privacy-note">
                 <InfoCircleIcon size={16} />
                 <p>No OTP needed. We'll use your number only for queue updates.</p>
               </div>
-            </div>
+            </ScreenReveal>
           </div>
 
-          <div className="details-action-dock">
+          <div className="sticky-bottom-dock">
             <motion.button
-              className="primary-button details-action full-width cta-shimmer"
+              className="primary-button full-width"
               type="submit"
               disabled={isSubmitDisabled}
-              whileTap={{ scale: 0.985 }}
+              whileTap={isSubmitDisabled ? undefined : { scale: 0.98 }}
             >
               <span>
                 {queueLoading

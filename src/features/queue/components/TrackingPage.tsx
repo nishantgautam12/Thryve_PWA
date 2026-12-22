@@ -3,26 +3,31 @@ import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { io } from "socket.io-client";
 import { AppHeader } from "../../../components/layout/AppHeader";
+import { BottomNav } from "../../../components/layout/BottomNav";
+import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
-import { KineticLoader, SilkBackdrop } from "../../../components/motion/QueueAnimations";
+import { KineticLoader } from "../../../components/motion/QueueAnimations";
+import { EASE_CALM, ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
   CheckIcon,
   ChevronRightIcon,
   ClockIcon,
+  EmptyQueueIllustration,
   HomeIcon,
   InfoCircleIcon,
   RefreshIcon,
   ScissorsIcon,
   ShareIcon,
-  TicketIcon,
   UsersIcon,
 } from "../../../components/icons/Icons";
 import { ApiError, API_BASE_URL } from "../../../lib/api/client";
-import type { TrackingVisit } from "../../../types/api";
+import { isActiveVisitStatus, type TrackingVisit } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
 import { getTrackingToken, saveTrackingToken } from "../api/tracking-reference";
-import { SALON_HERO_IMAGE, getInitials } from "../../../lib/media/salonMedia";
+import { getInitials } from "../../../lib/media/salonMedia";
+import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
+import { triggerHaptic } from "../../../lib/haptics";
 
 function formatTime(value: string, timeZone?: string) {
   const date = new Date(value);
@@ -63,10 +68,26 @@ function getProgressPercent(status: TrackingVisit["status"]): number {
   }
 }
 
+function getStatusGuidance(status: TrackingVisit["status"]) {
+  switch (status) {
+    case "WAITING":
+      return "Relax nearby — we update your position automatically.";
+    case "ASSIGNED":
+      return "You're up next — please head to your barber's chair.";
+    case "IN_PROGRESS":
+      return "Your session is currently underway.";
+    case "COMPLETED":
+      return "All done — thank you for visiting.";
+    case "SKIPPED":
+      return "This token was marked as a no-show.";
+  }
+}
+
 export function TrackingPage() {
   const { trackingToken = "", salonSlug = "" } = useParams();
   const isMyQueueRoute = Boolean(salonSlug);
   const navigate = useNavigate();
+  const journey = useOptionalJourney();
   const [visit, setVisit] = useState<TrackingVisit | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
@@ -75,7 +96,8 @@ export function TrackingPage() {
   const [trackingSaveWarning, setTrackingSaveWarning] = useState("");
   const [queueNotFound, setQueueNotFound] = useState(false);
   const [shareMessage, setShareMessage] = useState("");
-  const [heroImageFailed, setHeroImageFailed] = useState(false);
+  const [barberSheetOpen, setBarberSheetOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -177,38 +199,40 @@ export function TrackingPage() {
   if (queueNotFound && isMyQueueRoute) {
     return (
       <main className="screen tracking-screen">
-        <div className="phone-shell tracking-shell lavender-aura-bg">
-          <SilkBackdrop />
-          <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} />
+        <div className="phone-shell tracking-shell has-bottom-nav">
+          <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="My Queue" />
           <section className="queue-empty-wrap">
-            <div className="queue-empty-state">
-              <span className="empty-state-badge" aria-hidden="true">
-                <TicketIcon size={24} />
-              </span>
-              <p className="eyebrow">MY QUEUE</p>
+            <ScreenReveal className="queue-empty-state">
+              <div className="empty-illustration-wrap">
+                <EmptyQueueIllustration />
+              </div>
+              <span className="empty-kicker">My Queue</span>
               <h1>No active booking</h1>
               <p>
                 You don't have an active queue entry at this salon. Browse the services to book your
                 turn.
               </p>
-              <button
-                className="primary-button full-width"
-                type="button"
-                onClick={() => navigate(`/s/${salonSlug}/services`)}
-              >
-                <span>Browse services</span>
-                <ArrowRightIcon size={17} />
-              </button>
-              <button
-                className="text-button full-width"
-                type="button"
-                onClick={() => navigate(`/s/${salonSlug}`)}
-              >
-                <HomeIcon size={15} />
-                <span>Back to Salon</span>
-              </button>
-            </div>
+              <div className="empty-state-actions">
+                <button
+                  className="primary-button full-width"
+                  type="button"
+                  onClick={() => navigate(`/s/${salonSlug}/services`)}
+                >
+                  <span>Browse services</span>
+                  <ArrowRightIcon size={17} />
+                </button>
+                <button
+                  className="text-button full-width"
+                  type="button"
+                  onClick={() => navigate(`/s/${salonSlug}`)}
+                >
+                  <HomeIcon size={15} />
+                  <span>Back to Salon</span>
+                </button>
+              </div>
+            </ScreenReveal>
           </section>
+          <BottomNav salonSlug={salonSlug} selectedCount={journey?.selectedIds.length ?? 0} />
         </div>
       </main>
     );
@@ -246,10 +270,10 @@ export function TrackingPage() {
     SKIPPED: "No show",
   }[visit.status];
   const activeWait = visit.status === "WAITING" || visit.status === "ASSIGNED";
-  const isLive =
-    visit.status === "WAITING" || visit.status === "ASSIGNED" || visit.status === "IN_PROGRESS";
+  const isLive = isActiveVisitStatus(visit.status);
   const wait = visit.estimatedWait;
   const timeZone = visit.salon?.timezone;
+  const joinedAtFormatted = formatTime(visit.joinedAt, timeZone);
   const serviceStartedAt = visit.serviceStartedAt
     ? formatTime(visit.serviceStartedAt, timeZone)
     : null;
@@ -270,9 +294,11 @@ export function TrackingPage() {
   const trackingUrl = shareToken
     ? new URL(`/q/${encodeURIComponent(shareToken)}`, window.location.origin).toString()
     : "";
+  const resolvedSalonSlug = visit.salon?.slug ?? salonSlug;
 
   async function shareTrackingLink() {
     setShareMessage("");
+    triggerHaptic(6);
     if (!trackingUrl) {
       setShareMessage("A shareable tracking link is unavailable on this device.");
       return;
@@ -309,37 +335,27 @@ export function TrackingPage() {
 
   return (
     <main className="screen tracking-screen">
-      <div className="phone-shell tracking-shell">
-        {/* Dark Blurred Glass Hero Header matching Screenshot #5 */}
-        <section className={`queue-overview ${heroImageFailed ? "is-fallback" : ""}`}>
-          {!heroImageFailed ? (
-            <img
-              src={SALON_HERO_IMAGE}
-              alt=""
-              className="queue-overview-photo"
-              onError={() => setHeroImageFailed(true)}
-            />
-          ) : null}
-          <div className="queue-overview-scrim" aria-hidden="true" />
-
+      <div className={`phone-shell tracking-shell ${isMyQueueRoute ? "has-bottom-nav" : ""}`}>
+        {/* Deep Cypress Architectural Live Queue Pass */}
+        <section className="tracking-pass-hero">
           <AppHeader
             variant="overlay"
             backTo={visit.salon ? `/s/${visit.salon.slug}` : undefined}
-            salonSlug={visit.salon?.slug ?? salonSlug}
+            salonSlug={resolvedSalonSlug}
           />
 
-          <div className="queue-overview-inner">
-            <div className="queue-overview-top">
-              <div className="tracking-salon">
+          <div className="tracking-pass-inner">
+            <div className="tracking-pass-header">
+              <div className="tracking-salon-id">
                 {visit.salon?.logoUrl ? (
                   <img src={visit.salon.logoUrl} alt="" loading="lazy" />
                 ) : (
-                  <span className="salon-monogram" aria-hidden="true">
+                  <span className="tracking-salon-monogram" aria-hidden="true">
                     {getInitials(visit.salon?.name, "T")}
                   </span>
                 )}
                 <div>
-                  <p>YOUR SALON</p>
+                  <span className="tracking-salon-kicker">Your salon</span>
                   <strong>{visit.salon?.name ?? "Thryve Salon"}</strong>
                 </div>
               </div>
@@ -351,60 +367,51 @@ export function TrackingPage() {
             </div>
 
             <motion.div
-              className="queue-overview-details"
-              initial={{ opacity: 0, y: 10 }}
+              className="tracking-token-stage"
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35 }}
+              transition={{ duration: 0.34, ease: EASE_CALM }}
             >
-              <div>
-                <motion.h1
-                  initial={{ scale: 0.85, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: "spring", stiffness: 220, damping: 18 }}
-                >
-                  #T-{String(visit.tokenNumber).padStart(3, "0")}
-                </motion.h1>
-              </div>
-              {visit.assignedBarber ? (
-                <p className="queue-overview-barber">
-                  With {visit.assignedBarber.name || "your barber"}
-                </p>
-              ) : null}
+              <span className="tracking-token-label">Queue token</span>
+              <h1 className="tabular">#T-{String(visit.tokenNumber).padStart(3, "0")}</h1>
+              <p className="tracking-guidance">{getStatusGuidance(visit.status)}</p>
             </motion.div>
 
-            {/* Glassmorphic Stats Tray inside Dark Hero */}
-            <div className="tracking-stats">
-              <div className="tracking-stat-cell">
-                <span className="tracking-stat-icon" aria-hidden="true">
-                  <UsersIcon size={18} />
+            {/* Live Metric Glass Tray */}
+            <div className="tracking-metrics-tray">
+              <div className="tracking-metric-cell">
+                <span className="tracking-metric-label">
+                  <UsersIcon size={14} />
+                  Current position
                 </span>
-                <p>Current position</p>
-                <AnimatePresence mode="wait">
+                <AnimatePresence mode="popLayout">
                   <motion.strong
+                    className="tabular"
                     key={visit.queuePosition ?? "unavailable"}
                     initial={{ y: 8, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     exit={{ y: -8, opacity: 0 }}
-                    transition={{ duration: 0.22 }}
+                    transition={{ duration: 0.22, ease: EASE_CALM }}
                   >
                     {visit.queuePosition ?? "—"}
                   </motion.strong>
                 </AnimatePresence>
                 {visit.customersAhead !== null ? (
-                  <small>
+                  <small className="tabular">
                     {visit.customersAhead}{" "}
                     {visit.customersAhead === 1 ? "customer" : "customers"} ahead
                   </small>
                 ) : null}
               </div>
 
-              <div className="tracking-stat-cell">
-                <span className="tracking-stat-icon" aria-hidden="true">
-                  <ClockIcon size={18} />
+              <div className="tracking-metric-cell">
+                <span className="tracking-metric-label">
+                  <ClockIcon size={14} />
+                  {activeWait ? "Estimated wait" : "Queue status"}
                 </span>
-                <p>{activeWait ? "Estimated wait" : "Queue status"}</p>
-                <AnimatePresence mode="wait">
+                <AnimatePresence mode="popLayout">
                   <motion.strong
+                    className="tabular"
                     key={
                       activeWait
                         ? `${wait.minMinutes}-${wait.maxMinutes}-${visit.waitEstimateAvailable}`
@@ -413,7 +420,7 @@ export function TrackingPage() {
                     initial={{ y: 8, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     exit={{ y: -8, opacity: 0 }}
-                    transition={{ duration: 0.22 }}
+                    transition={{ duration: 0.22, ease: EASE_CALM }}
                   >
                     {activeWait && !visit.waitEstimateAvailable
                       ? "Unavailable"
@@ -429,14 +436,16 @@ export function TrackingPage() {
           </div>
         </section>
 
-        {/* Overlapping White Sheet Body */}
-        <div className="tracking-body">
-          {/* Visit Progress Stepper */}
+        {/* Sheet Body */}
+        <div className="tracking-sheet-body">
+          {/* Smooth Animated Queue Timeline */}
           <div className="timeline" aria-label="Queue progress">
             <div className="timeline-track" aria-hidden="true">
-              <div
+              <motion.div
                 className={`timeline-track-fill ${isLive ? "is-live" : ""}`}
-                style={{ width: `${getProgressPercent(visit.status)}%` }}
+                initial={false}
+                animate={{ width: `${getProgressPercent(visit.status)}%` }}
+                transition={{ duration: 0.45, ease: EASE_CALM }}
               />
             </div>
             {steps.map((step, index) => {
@@ -445,7 +454,7 @@ export function TrackingPage() {
                 <div className={`timeline-step ${stage}`} key={step.key}>
                   <span className="timeline-node" aria-hidden="true">
                     {stage === "complete" ? (
-                      <CheckIcon size={14} />
+                      <CheckIcon size={13} />
                     ) : step.key === "service" && stage === "current" ? (
                       <ScissorsIcon size={13} />
                     ) : (
@@ -459,49 +468,62 @@ export function TrackingPage() {
           </div>
 
           {visit.status === "SKIPPED" ? (
-            <div className="queue-alert-banner skipped-alert" role="status">
+            <div className="notice-banner is-error" role="status">
               This visit was marked as a no-show. Contact the salon if you need help.
             </div>
           ) : visit.status === "COMPLETED" ? (
-            <div className="queue-alert-banner completed-alert" role="status">
+            <div className="notice-banner is-open" role="status">
               Your visit is complete. Thank you for choosing {visit.salon?.name ?? "this salon"}.
             </div>
           ) : visit.status === "IN_PROGRESS" ? (
-            <div className="queue-alert-banner in-progress-alert" role="status">
+            <div className="notice-banner is-open" role="status">
               Your service has started.
             </div>
           ) : null}
 
           {error && visit ? (
-            <p className="stale-status-note" role="status">
+            <p className="notice-banner is-warn" role="status">
               {error.message} Showing the last available update.
             </p>
           ) : null}
 
           {trackingSaveWarning ? (
-            <p className="tracking-update-note" role="status">
+            <p className="notice-banner" role="status">
               {trackingSaveWarning}
             </p>
           ) : null}
 
-          {/* Assigned Barber Card matching Screenshot #5 */}
+          {/* Interactive Assigned Barber Card */}
           {visit.assignedBarber ? (
-            <section className="tracking-barber" aria-label="Assigned barber">
-              {visit.assignedBarber.profileImageUrl ? (
-                <img src={visit.assignedBarber.profileImageUrl} alt="" loading="lazy" />
+            <button
+              type="button"
+              className="tracking-barber-card"
+              aria-label="Assigned barber"
+              onClick={() => {
+                triggerHaptic(6);
+                setBarberSheetOpen(true);
+              }}
+            >
+              {visit.assignedBarber.profileImageUrl && !avatarFailed ? (
+                <img
+                  src={visit.assignedBarber.profileImageUrl}
+                  alt=""
+                  loading="lazy"
+                  onError={() => setAvatarFailed(true)}
+                />
               ) : (
                 <span className="tracking-barber-avatar" aria-hidden="true">
                   {getInitials(visit.assignedBarber.name, "B")}
                 </span>
               )}
               <div className="tracking-barber-copy">
-                <small>ASSIGNED BARBER</small>
+                <small>Assigned barber</small>
                 <strong>{visit.assignedBarber.name || "Assigned barber"}</strong>
               </div>
-              <span className="tracking-barber-arrow" aria-hidden="true">
-                <ChevronRightIcon size={18} />
+              <span className="tracking-barber-chevron" aria-hidden="true">
+                <ChevronRightIcon size={17} />
               </span>
-            </section>
+            </button>
           ) : null}
 
           {/* Services & Timing Card */}
@@ -521,17 +543,17 @@ export function TrackingPage() {
                     {serviceStartedAt ? (
                       <p>
                         <ClockIcon size={13} />
-                        <span>Started at {serviceStartedAt}</span>
+                        <span className="tabular">Started at {serviceStartedAt}</span>
                       </p>
                     ) : null}
                     {expectedCompletionAt ? (
                       <p>
                         <ClockIcon size={13} />
-                        <span>Expected completion {expectedCompletionAt}</span>
+                        <span className="tabular">Expected completion {expectedCompletionAt}</span>
                       </p>
                     ) : null}
                     {visit.status === "IN_PROGRESS" && remainingServiceMinutes !== null ? (
-                      <p className="remaining-note">
+                      <p className="remaining-note tabular">
                         {remainingServiceMinutes > 0
                           ? `About ${remainingServiceMinutes} minutes remaining`
                           : "Expected completion time has passed; your service is still in progress."}
@@ -543,16 +565,19 @@ export function TrackingPage() {
             </section>
           ) : null}
 
-          <div className="notification-note">
+          <div className="privacy-note">
             <InfoCircleIcon size={16} />
             <p>Queue details refresh automatically. Reopen My Queue from the salon page any time.</p>
           </div>
 
           <div className="tracking-action-dock">
             <button
-              className="secondary-button refresh-button"
+              className="secondary-button"
               type="button"
-              onClick={() => setRefresh((value) => value + 1)}
+              onClick={() => {
+                triggerHaptic(6);
+                setRefresh((value) => value + 1);
+              }}
               disabled={refreshing}
             >
               <RefreshIcon size={15} className={refreshing ? "is-spinning" : ""} />
@@ -585,6 +610,58 @@ export function TrackingPage() {
             </button>
           ) : null}
         </div>
+
+        {isMyQueueRoute ? (
+          <BottomNav
+            salonSlug={salonSlug}
+            selectedCount={journey?.selectedIds.length ?? 0}
+            hasActiveQueue={isLive}
+          />
+        ) : null}
+
+        {/* Assigned Barber & Visit Details Sheet */}
+        <BottomSheet
+          open={barberSheetOpen && Boolean(visit.assignedBarber)}
+          onClose={() => setBarberSheetOpen(false)}
+          title={visit.assignedBarber?.name || "Assigned barber"}
+          subtitle={visit.salon?.name ?? "Visit details"}
+        >
+          <div className="sheet-visit-details">
+            <div className="sheet-visit-row">
+              <span>Token</span>
+              <strong className="tabular">#T-{String(visit.tokenNumber).padStart(3, "0")}</strong>
+            </div>
+            <div className="sheet-visit-row">
+              <span>Status</span>
+              <strong>{statusLabel}</strong>
+            </div>
+            {joinedAtFormatted ? (
+              <div className="sheet-visit-row">
+                <span>Joined at</span>
+                <strong className="tabular">{joinedAtFormatted}</strong>
+              </div>
+            ) : null}
+            {visit.services.length > 0 ? (
+              <div className="sheet-visit-row">
+                <span>Services</span>
+                <strong>{visit.services.join(" · ")}</strong>
+              </div>
+            ) : null}
+            {trackingUrl ? (
+              <button
+                type="button"
+                className="primary-button full-width"
+                onClick={() => {
+                  setBarberSheetOpen(false);
+                  void shareTrackingLink();
+                }}
+              >
+                <ShareIcon size={16} />
+                <span>Share Tracking Link</span>
+              </button>
+            ) : null}
+          </div>
+        </BottomSheet>
       </div>
     </main>
   );

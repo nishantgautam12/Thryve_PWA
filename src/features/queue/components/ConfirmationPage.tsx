@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
+import { JourneySteps } from "../../../components/layout/JourneySteps";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
-import { KineticLoader, QueueCelebrationCrest, SilkBackdrop } from "../../../components/motion/QueueAnimations";
+import { KineticLoader, QueueCelebrationCrest } from "../../../components/motion/QueueAnimations";
+import { EASE_CALM, SPRING_SHEET } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
   ClockIcon,
@@ -19,6 +21,7 @@ import { saveTrackingToken } from "../api/tracking-reference";
 import type { TrackingVisit } from "../../../types/api";
 import { isActiveVisitStatus } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
+import { triggerHaptic } from "../../../lib/haptics";
 
 function getExistingVisitStatus(status: TrackingVisit["status"]) {
   return {
@@ -92,7 +95,10 @@ export function ConfirmationPage() {
         },
         journey.joinIdempotencyKey,
       )
-      .then((result) => journey.setConfirmation(result))
+      .then((result) => {
+        triggerHaptic([10, 30, 14]);
+        journey.setConfirmation(result);
+      })
       .catch((caught) =>
         setError(
           caught instanceof ApiError ? caught : new ApiError("REQUEST_FAILED", "Queue join failed.", 0),
@@ -185,7 +191,7 @@ export function ConfirmationPage() {
     return (
       <KineticLoader
         title="Joining the queue"
-        subtitle="Sending your selected services and reserving your token…"
+        subtitle="Confirming your selected services and reserving your token…"
         ariaLabel="Joining queue"
       />
     );
@@ -195,36 +201,37 @@ export function ConfirmationPage() {
     if (error.code === "ACTIVE_QUEUE_VISIT" || error.code === "ACTIVE_VISIT_EXISTS") {
       return (
         <main className="screen conflict-screen">
-          <div className="phone-shell conflict-shell lavender-aura-bg">
-            <SilkBackdrop />
-            <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} />
-            <section className="active-booking-content">
-              <div className="confirmation-crest is-conflict" aria-hidden="true">
+          <div className="phone-shell conflict-shell">
+            <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Current Booking" />
+            <div className="page-body conflict-body">
+              <div className="conflict-crest" aria-hidden="true">
                 <TicketIcon size={24} />
               </div>
-              <p className="eyebrow">CURRENT BOOKING</p>
-              <h1>
-                {existingVisitLoading
-                  ? "Finding your current booking"
-                  : "You're already in the queue"}
-              </h1>
-              <p className="confirmation-subtitle">
-                {existingVisitLoading
-                  ? "Retrieving your active visit securely…"
-                  : "Follow your current booking below. You can book again once this visit is finished."}
-              </p>
+              <div className="conflict-heading">
+                <span className="conflict-kicker">Active Queue Entry</span>
+                <h1>
+                  {existingVisitLoading
+                    ? "Finding your current booking"
+                    : "You're already in the queue"}
+                </h1>
+                <p>
+                  {existingVisitLoading
+                    ? "Retrieving your active visit securely…"
+                    : "Follow your current booking below. You can book again once this visit is finished."}
+                </p>
+              </div>
 
               {existingVisitError ? (
-                <p className="queue-availability-note" role="alert">
+                <p className="notice-banner is-warn" role="alert">
                   {existingVisitError} Return to the salon or contact the salon for help.
                 </p>
               ) : null}
 
               {existingVisit ? (
-                <section className="existing-visit-summary" aria-label="Existing active booking">
+                <section className="existing-visit-pass" aria-label="Existing active booking">
                   <div className="existing-visit-head">
-                    <div className="existing-visit-salon">
-                      <span>Salon</span>
+                    <div>
+                      <span className="existing-visit-label">Salon</span>
                       <strong>{existingVisit.salon?.name ?? "Salon"}</strong>
                     </div>
                     <span className={`status-pill status-${existingVisit.status.toLowerCase()}`}>
@@ -234,23 +241,25 @@ export function ConfirmationPage() {
 
                   <div className="existing-visit-token">
                     <span>Queue token</span>
-                    <strong>#T-{String(existingVisit.tokenNumber).padStart(3, "0")}</strong>
+                    <strong className="tabular">
+                      #T-{String(existingVisit.tokenNumber).padStart(3, "0")}
+                    </strong>
                   </div>
 
                   <div className="existing-visit-metrics">
-                    <div>
+                    <div className="existing-metric-cell">
                       <span>Position</span>
-                      <strong>{existingVisit.queuePosition ?? "Unavailable"}</strong>
+                      <strong className="tabular">{existingVisit.queuePosition ?? "Unavailable"}</strong>
                       {existingVisit.customersAhead !== null ? (
-                        <small>
+                        <small className="tabular">
                           {existingVisit.customersAhead}{" "}
                           {existingVisit.customersAhead === 1 ? "customer" : "customers"} ahead
                         </small>
                       ) : null}
                     </div>
-                    <div>
+                    <div className="existing-metric-cell">
                       <span>Estimated wait</span>
-                      <strong>
+                      <strong className="tabular">
                         {existingVisit.waitEstimateAvailable
                           ? existingVisit.estimatedWait.minMinutes ===
                             existingVisit.estimatedWait.maxMinutes
@@ -262,12 +271,12 @@ export function ConfirmationPage() {
                   </div>
 
                   {existingVisit.assignedBarber ? (
-                    <p className="existing-visit-services">
+                    <p className="existing-visit-meta">
                       With {existingVisit.assignedBarber.name || "your barber"}
                     </p>
                   ) : null}
                   {existingVisit.services.length ? (
-                    <p className="existing-visit-services">{existingVisit.services.join(" · ")}</p>
+                    <p className="existing-visit-meta">{existingVisit.services.join(" · ")}</p>
                   ) : null}
                 </section>
               ) : null}
@@ -291,7 +300,7 @@ export function ConfirmationPage() {
                   Back to Salon
                 </button>
               </div>
-            </section>
+            </div>
           </div>
         </main>
       );
@@ -311,7 +320,7 @@ export function ConfirmationPage() {
     );
   }
 
-  if (!confirmation) return null;
+  if (!confirmation?.visit) return null;
 
   const waitUnavailable = tracking?.waitEstimateAvailable === false;
   const wait = tracking?.estimatedWait ?? confirmation.visit.estimatedWait;
@@ -341,6 +350,7 @@ export function ConfirmationPage() {
 
   async function share() {
     setShareMessage("");
+    triggerHaptic(6);
     if (navigator.share) {
       try {
         await navigator.share({ title: "Track my Thryve queue", url: trackingUrl });
@@ -365,54 +375,51 @@ export function ConfirmationPage() {
 
   return (
     <main className="screen confirmation-screen">
-      <div className="phone-shell confirmation-shell lavender-aura-bg">
-        <SilkBackdrop />
+      <div className="phone-shell confirmation-shell">
         <AppHeader salonSlug={salonSlug} />
 
         <div className="page-body confirmation-body">
+          <JourneySteps current="ticket" />
+
           <div className="confirmation-content">
             <QueueCelebrationCrest />
 
             <motion.h1
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.14 }}
+              transition={{ duration: 0.32, delay: 0.12, ease: EASE_CALM }}
             >
               You're in the Queue!
             </motion.h1>
             <motion.p
               className="confirmation-subtitle"
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.22 }}
+              transition={{ duration: 0.28, delay: 0.18, ease: EASE_CALM }}
             >
-              Your token has been generated successfully.
+              Your token has been reserved. Keep this pass handy.
             </motion.p>
 
-            {/* 3D Spring Ticket Drop with Sheen Sweep */}
+            {/* Architectural Boarding Pass Ticket */}
             <motion.div
               className="ticket-pass"
-              initial={{ opacity: 0, y: 28, scale: 0.88, rotateX: 16 }}
-              animate={{ opacity: 1, y: 0, scale: 1, rotateX: 0 }}
-              transition={{ type: "spring", stiffness: 210, damping: 18, delay: 0.24 }}
+              initial={{ opacity: 0, y: 20, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ ...SPRING_SHEET, delay: 0.2 }}
             >
               <motion.span
                 className="ticket-sheen"
                 aria-hidden="true"
                 initial={{ x: "-120%" }}
-                animate={{ x: "220%" }}
-                transition={{ duration: 1.15, delay: 0.55, ease: "easeInOut" }}
+                animate={{ x: "240%" }}
+                transition={{ duration: 1.05, delay: 0.5, ease: "easeInOut" }}
               />
 
               <div className="ticket-pass-head">
-                <span className="ticket-pass-kicker">Your Token</span>
-                <motion.strong
-                  initial={{ scale: 0.72, opacity: 0 }}
-                  animate={{ scale: [0.72, 1.08, 1], opacity: 1 }}
-                  transition={{ duration: 0.5, delay: 0.38 }}
-                >
+                <span className="ticket-pass-kicker">Queue Token</span>
+                <strong className="tabular">
                   #T-{String(confirmation.visit.tokenNumber).padStart(3, "0")}
-                </motion.strong>
+                </strong>
               </div>
 
               <div className="ticket-pass-divider" aria-hidden="true">
@@ -421,20 +428,22 @@ export function ConfirmationPage() {
                 <span className="ticket-notch is-right" />
               </div>
 
-              <div className="confirmation-stats">
-                <div className="confirmation-stat">
-                  <span className="confirmation-stat-label">
-                    <UsersIcon size={15} />
+              <div className="ticket-stats-grid">
+                <div className="ticket-stat">
+                  <span className="ticket-stat-label">
+                    <UsersIcon size={14} />
                     Position
                   </span>
-                  <strong>{trackingError || trackingLoading ? "Updating…" : positionLabel}</strong>
+                  <strong className="tabular">
+                    {trackingError || trackingLoading ? "Updating…" : positionLabel}
+                  </strong>
                 </div>
-                <div className="confirmation-stat">
-                  <span className="confirmation-stat-label">
-                    <ClockIcon size={15} />
+                <div className="ticket-stat">
+                  <span className="ticket-stat-label">
+                    <ClockIcon size={14} />
                     Estimated wait
                   </span>
-                  <strong>{waitText}</strong>
+                  <strong className="tabular">{waitText}</strong>
                 </div>
               </div>
 
@@ -445,7 +454,7 @@ export function ConfirmationPage() {
                     {confirmedServices.map((service, index) => (
                       <div key={`${service.name}-${index}`} className="ticket-service-row">
                         <span>{service.name}</span>
-                        <span>₹{service.price}</span>
+                        <span className="tabular">₹{service.price}</span>
                       </div>
                     ))}
                   </div>
@@ -454,7 +463,7 @@ export function ConfirmationPage() {
             </motion.div>
 
             {trackingError ? (
-              <div className="tracking-update-note" role="status">
+              <div className="notice-banner" role="status">
                 <span>{trackingError}</span>
                 <button type="button" onClick={() => setTrackingRefresh((value) => value + 1)}>
                   Retry
@@ -463,53 +472,56 @@ export function ConfirmationPage() {
             ) : null}
 
             {trackingSaveWarning ? (
-              <p className="tracking-update-note" role="status">
+              <p className="notice-banner" role="status">
                 {trackingSaveWarning}
               </p>
             ) : null}
 
             <motion.div
               className="confirmation-actions"
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.35, delay: 0.45 }}
+              transition={{ duration: 0.3, delay: 0.32, ease: EASE_CALM }}
             >
-              <button
-                className="secondary-button share-tracking-button full-width"
+              <motion.button
+                className="primary-button full-width"
                 type="button"
-                onClick={share}
+                onClick={() => {
+                  triggerHaptic(8);
+                  navigate(`/q/${encodeURIComponent(confirmation.trackingToken)}`);
+                }}
+                whileTap={{ scale: 0.98 }}
               >
-                <ShareIcon size={16} />
-                <span>Share Tracking Link</span>
-              </button>
+                <span>View My Queue</span>
+                <ArrowRightIcon size={17} />
+              </motion.button>
+
+              <div className="confirmation-share-row">
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={share}
+                >
+                  <ShareIcon size={15} />
+                  <span>Share Tracking Link</span>
+                </button>
+
+                <a
+                  className="secondary-button whatsapp-share-button"
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircleIcon size={15} />
+                  <span>WhatsApp</span>
+                </a>
+              </div>
 
               {shareMessage ? (
                 <p className="share-feedback" role="status">
                   {shareMessage}
                 </p>
               ) : null}
-
-              <a
-                className="secondary-button whatsapp-share-button full-width"
-                href={whatsappUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <span className="whatsapp-mark" aria-hidden="true">
-                  <MessageCircleIcon size={16} />
-                </span>
-                <span>Share on WhatsApp</span>
-              </a>
-
-              <motion.button
-                className="primary-button full-width cta-shimmer"
-                type="button"
-                onClick={() => navigate(`/q/${encodeURIComponent(confirmation.trackingToken)}`)}
-                whileTap={{ scale: 0.985 }}
-              >
-                <span>View My Queue</span>
-                <ArrowRightIcon size={17} />
-              </motion.button>
 
               <button className="text-button full-width" type="button" onClick={backToSalon}>
                 <HomeIcon size={15} />

@@ -1,0 +1,94 @@
+:root {
+  /* Core Mineral Canvas & Surfaces */
+  --bg-canvas: #f5f4f0;
+  --bg-desktop-frame: #e9e7e0;
+  --bg-subtle: #eceae3;
+  --surface-elevated: #ffffff;
+  --surface-tinted: #e8efeb;
+  --surface-glass: rgba(245, 244, 240, 0.86);
+  --surface-sheet: #fcfcfa;
+
+  /* Architectural Dark Pass Surface (Token & Live Queue Stage) */
+  --surface-pass: #16231e;
+  --surface-pass-elevated: #1f3029;
+  --surface-pass-glass: rgba(255, 255, 255, 0.07);
+  --border-pass: rgba(255, 255, 255, 0.12);
+
+  /* Ink Hierarchy */
+  --ink-primary: #161918;
+  --ink-secondary: #4c524e;
+  --ink-muted: #767c78;
+  --ink-subtle: #989e9a;
+  --ink-on-dark: #f4f5f2;
+  --ink-on-dark-muted: rgba(244, 245, 242, 0.7);
+
+  /* Borders */
+  --border-hairline: rgba(22, 25, 24, 0.08);
+  --border-strong: rgba(22, 25, 24, 0.16);
+  --border-accent: rgba(29, 59, 50, 0.34);
+
+  /* Primary Signature Accent — Deep Cypress */
+  --accent-primary: #1d3b32;
+  --accent-primary-hover: #142b24;
+  --accent-primary-soft: #e6efea;
+  --accent-primary-text: #ffffff;
+  --accent-sage-silver: #9ab8ad;
+
+  /* Secondary Accent — Mineral Slate */
+  --accent-slate: #354b54;
+  --accent-slate-soft: #e9eff1;
+
+  /* Semantic Status (Quiet, Desaturated, High Contrast) */
+  --status-open: #24664b;
+  --status-open-bg: #e5f1eb;
+  --status-warn: #8c5d23;
+  --status-warn-bg: #f6eee0;
+  --status-danger: #984242;
+  --status-danger-bg: #f8eaea;
+  --status-whatsapp: #237a4b;
+  --status-whatsapp-bg: #e7f3ec;
+
+  /* Typography */
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Spacing Scale (4px / 8px rhythm) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* Radii */
+  --radius-sm: 10px;
+  --radius-control: 14px;
+  --radius-card: 18px;
+  --radius-sheet: 24px;
+  --radius-pill: 999px;
+
+  /* Shadows (Restrained, Warm Mineral Tint) */
+  --shadow-subtle: 0 1px 2px rgba(22, 25, 24, 0.04);
+  --shadow-card: 0 6px 20px -6px rgba(22, 25, 24, 0.08), 0 1px 2px rgba(22, 25, 24, 0.04);
+  --shadow-dock: 0 -4px 24px rgba(22, 25, 24, 0.06);
+  --shadow-pass: 0 16px 36px -12px rgba(16, 26, 22, 0.28);
+  --shadow-sheet: 0 -12px 40px rgba(16, 22, 20, 0.16);
+
+  /* Motion */
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 140ms;
+  --duration-normal: 220ms;
+  --duration-slow: 340ms;
+
+  /* Focus */
+  --focus-ring: 0 0 0 3px rgba(29, 59, 50, 0.22);
+
+  /* App Shell Dimensions */
+  --shell-width: 430px;
+  --header-height: 56px;
+  --bottom-nav-height: 66px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}

@@ -124,6 +124,10 @@ export function JourneyProvider({ children, salonKey = "" }: { children: ReactNo
   return <JourneyContext.Provider value={value}>{children}</JourneyContext.Provider>;
 }
 
+export function useOptionalJourney() {
+  return useContext(JourneyContext);
+}
+
 export function useJourney() {
   const context = useContext(JourneyContext);
   if (!context) throw new Error("useJourney must be used inside JourneyProvider");

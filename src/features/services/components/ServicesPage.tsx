@@ -1,22 +1,28 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
+import { BottomNav } from "../../../components/layout/BottomNav";
+import { JourneySteps } from "../../../components/layout/JourneySteps";
+import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
-import { SilkBackdrop } from "../../../components/motion/QueueAnimations";
+import { EASE_CALM, SPRING_SNAPPY, ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
+  CategoryFallbackIcon,
   CheckIcon,
   ClockIcon,
   CloseIcon,
   SearchIcon,
   SparkleIcon,
+  TrashIcon,
 } from "../../../components/icons/Icons";
 import { ApiError } from "../../../lib/api/client";
 import { useJourney } from "../../../app/providers/JourneyProvider";
 import type { SalonService } from "../../../types/api";
 import { servicesApi } from "../api/services.api";
 import { getCategoryImage } from "../../../lib/media/salonMedia";
+import { triggerHaptic } from "../../../lib/haptics";
 
 const MAX_SELECTED_SERVICES = 10;
 
@@ -35,6 +41,8 @@ export function ServicesPage() {
   const [refresh, setRefresh] = useState(0);
   const [selectionMessage, setSelectionMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [reviewSheetOpen, setReviewSheetOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(
     () => searchParams.get("category") ?? "All",
   );
@@ -92,20 +100,24 @@ export function ServicesPage() {
   const totalDuration = selected.reduce((sum, service) => sum + service.estimatedDuration, 0);
 
   function chooseCategory(item: string) {
+    triggerHaptic(6);
     setSelectedCategory(item);
     setSearchParams(item === "All" ? {} : { category: item }, { replace: true });
   }
 
   function toggle(id: string) {
     if (journey.selectedIds.includes(id)) {
+      triggerHaptic(6);
       setSelectionMessage("");
       journey.setSelectedIds(journey.selectedIds.filter((selectedId) => selectedId !== id));
       return;
     }
     if (journey.selectedIds.length >= MAX_SELECTED_SERVICES) {
+      triggerHaptic([12, 30, 12]);
       setSelectionMessage(`You can select up to ${MAX_SELECTED_SERVICES} services for one visit.`);
       return;
     }
+    triggerHaptic(10);
     setSelectionMessage("");
     journey.setSelectedIds([...journey.selectedIds, id]);
   }
@@ -113,8 +125,8 @@ export function ServicesPage() {
   if (loading) {
     return (
       <main className="screen service-screen">
-        <div className="phone-shell service-shell lavender-aura-bg">
-          <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} />
+        <div className="phone-shell has-bottom-nav">
+          <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Services" />
           <div className="service-loading" aria-label="Loading services" aria-busy="true">
             <div className="skeleton-block skeleton-heading" />
             <div className="skeleton-block skeleton-pills" />
@@ -122,6 +134,7 @@ export function ServicesPage() {
             <div className="skeleton-block skeleton-service" />
             <div className="skeleton-block skeleton-service" />
           </div>
+          <BottomNav salonSlug={salonSlug} selectedCount={journey.selectedIds.length} />
         </div>
       </main>
     );
@@ -157,23 +170,17 @@ export function ServicesPage() {
 
   return (
     <main className="screen service-screen">
-      <div className="phone-shell service-shell lavender-aura-bg">
-        <SilkBackdrop />
-        <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} />
+      <div className="phone-shell service-shell has-bottom-nav has-floating-cta">
+        <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Services" />
 
         <div className="page-body service-body">
-          <motion.div
-            className="page-heading"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <span className="step-kicker">Step 1 of 2 · Service Menu</span>
-            <h1>Select Services</h1>
-            <p>Choose one or more services to join the queue.</p>
-          </motion.div>
+          <JourneySteps current="services" />
 
-          {/* Swiggy/Zomato Style Search Bar */}
+          <ScreenReveal className="page-heading">
+            <h1>Select Services</h1>
+            <p>Choose one or more treatments for your visit.</p>
+          </ScreenReveal>
+
           {services.length > 0 ? (
             <div className="menu-search-bar">
               <SearchIcon size={16} />
@@ -205,7 +212,7 @@ export function ServicesPage() {
                   <button
                     type="button"
                     key={item}
-                    className={`category-pill ${isActive ? "active" : ""}`}
+                    className={`category-pill ${isActive ? "is-active" : ""}`}
                     aria-pressed={isActive}
                     onClick={() => chooseCategory(item)}
                   >
@@ -213,7 +220,7 @@ export function ServicesPage() {
                       <motion.span
                         layoutId="activeCategoryPill"
                         className="category-pill-bg"
-                        transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                        transition={SPRING_SNAPPY}
                       />
                     ) : null}
                     <span className="category-pill-text">{item}</span>
@@ -225,7 +232,7 @@ export function ServicesPage() {
 
           <div className="service-list">
             {selectionMessage ? (
-              <p className="selection-limit-note" role="status">
+              <p className="notice-banner is-warn" role="status">
                 {selectionMessage}
               </p>
             ) : null}
@@ -233,7 +240,7 @@ export function ServicesPage() {
             {visible.length === 0 ? (
               <div className="empty-state">
                 <span className="empty-state-icon" aria-hidden="true">
-                  <SparkleIcon size={22} />
+                  <SparkleIcon size={20} />
                 </span>
                 <h2>
                   {services.length
@@ -244,12 +251,13 @@ export function ServicesPage() {
                 </h2>
                 <p>
                   {services.length
-                    ? "Try a different search or view all available services."
+                    ? "Try another search or view the full service menu."
                     : "This salon hasn't added any active services yet."}
                 </p>
                 {services.length ? (
                   <button
                     type="button"
+                    className="secondary-button"
                     onClick={() => {
                       setSearchQuery("");
                       chooseCategory("All");
@@ -265,62 +273,59 @@ export function ServicesPage() {
                   {group.category ? (
                     <div className="menu-group-header">
                       <h2>{group.category}</h2>
-                      <span>{group.items.length}</span>
+                      <span className="tabular">{group.items.length}</span>
                     </div>
                   ) : null}
+
                   <div className="service-group-items">
-                    {group.items.map((service, index) => {
+                    {group.items.map((service) => {
                       const checked = journey.selectedIds.includes(service.id);
                       return (
                         <motion.button
                           type="button"
                           key={service.id}
-                          className={`swiggy-menu-card service-card ${checked ? "selected" : ""}`}
+                          className={`service-row ${checked ? "is-selected" : ""}`}
                           onClick={() => toggle(service.id)}
                           aria-pressed={checked}
-                          initial={{ opacity: 0, y: 12 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.28, delay: Math.min(index * 0.04, 0.25) }}
                           whileTap={{ scale: 0.985 }}
+                          transition={{ duration: 0.12 }}
                         >
-                          <div className="swiggy-menu-copy">
-                            {service.category ? (
-                              <span className="swiggy-category-pill">{service.category}</span>
-                            ) : null}
-                            <span className="service-title">{service.name}</span>
-                            <div className="swiggy-price-duration">
-                              <strong className="service-price">₹{service.price}</strong>
-                              <span className="service-duration-chip">
-                                <ClockIcon size={12} />
-                                {service.estimatedDuration} mins
-                              </span>
-                            </div>
-                            {service.description ? (
-                              <span className="service-description">{service.description}</span>
-                            ) : null}
+                          <div className="service-row-thumb">
+                            {!failedImages[service.id] ? (
+                              <img
+                                src={getCategoryImage(service.category)}
+                                alt=""
+                                loading="lazy"
+                                onError={() =>
+                                  setFailedImages((c) => ({ ...c, [service.id]: true }))
+                                }
+                              />
+                            ) : (
+                              <CategoryFallbackIcon category={service.category} size={18} />
+                            )}
                           </div>
 
-                          <div className="swiggy-menu-media">
-                            <img
-                              className="swiggy-menu-photo"
-                              src={getCategoryImage(service.category)}
-                              alt=""
-                              loading="lazy"
-                            />
+                          <div className="service-row-copy">
+                            <span className="service-row-title">{service.name}</span>
+                            {service.description ? (
+                              <span className="service-row-desc">{service.description}</span>
+                            ) : null}
+                            <span className="service-row-meta tabular">
+                              {service.category ? `${service.category} · ` : ""}
+                              <ClockIcon size={11} />
+                              {service.estimatedDuration} mins
+                            </span>
+                          </div>
+
+                          <div className="service-row-end">
+                            <strong className="service-row-price tabular">₹{service.price}</strong>
                             <motion.span
-                              className={`swiggy-add-pill ${checked ? "is-added" : ""}`}
+                              className={`service-check-circle ${checked ? "is-checked" : ""}`}
                               aria-hidden="true"
-                              animate={checked ? { scale: [0.88, 1.08, 1] } : { scale: 1 }}
-                              transition={{ duration: 0.2 }}
+                              animate={{ scale: checked ? 1 : 0.94 }}
+                              transition={SPRING_SNAPPY}
                             >
-                              {checked ? (
-                                <>
-                                  <CheckIcon size={12} />
-                                  <span>ADDED</span>
-                                </>
-                              ) : (
-                                <span>+ ADD</span>
-                              )}
+                              {checked ? <CheckIcon size={13} /> : null}
                             </motion.span>
                           </div>
                         </motion.button>
@@ -333,40 +338,108 @@ export function ServicesPage() {
           </div>
         </div>
 
-        {/* Swiggy-Style Deep Royal-Violet Floating Cart Bar */}
-        <div className={`cart-dock ${selected.length > 0 ? "is-ready" : ""}`}>
-          <div className="selection-total">
-            <strong>
-              {selected.length} Service{selected.length === 1 ? "" : "s"} Selected
-            </strong>
-            {selected.length > 0 ? (
-              <div className="selection-total-row">
-                <motion.span
-                  className="price-animate"
-                  key={total}
-                  initial={{ scale: 0.88, y: 4, opacity: 0.6 }}
-                  animate={{ scale: 1, y: 0, opacity: 1 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  {`₹${total}`}
-                </motion.span>
-                <span className="duration-subtext">· {totalDuration} mins</span>
+        <div className="bottom-chrome-stack">
+          {/* Floating Selection Dock above Bottom Nav */}
+          <div className={`selection-dock ${selected.length > 0 ? "is-ready" : ""}`}>
+            <div className="selection-dock-summary">
+              <div className="selection-dock-count-row">
+                <strong className="tabular">
+                  {selected.length} Service{selected.length === 1 ? "" : "s"} Selected
+                </strong>
+                {selected.length > 0 ? (
+                  <button
+                    type="button"
+                    className="selection-review-trigger"
+                    onClick={() => setReviewSheetOpen(true)}
+                  >
+                    Review
+                  </button>
+                ) : null}
               </div>
-            ) : (
-              <span className="selection-empty-hint">Tap + ADD to build your visit</span>
-            )}
+              {selected.length > 0 ? (
+                <div className="selection-dock-totals tabular">
+                  <AnimatePresence mode="popLayout">
+                    <motion.span
+                      className="selection-dock-price"
+                      key={total}
+                      initial={{ y: 6, opacity: 0 }}
+                      animate={{ y: 0, opacity: 1 }}
+                      exit={{ y: -6, opacity: 0 }}
+                      transition={{ duration: 0.18, ease: EASE_CALM }}
+                    >
+                      {`₹${total}`}
+                    </motion.span>
+                  </AnimatePresence>
+                  <span className="selection-dock-duration">· {totalDuration} mins</span>
+                </div>
+              ) : (
+                <span className="selection-empty-hint">Tap any service above to add it</span>
+              )}
+            </div>
+
+            <motion.button
+              className="selection-continue-btn"
+              type="button"
+              disabled={selected.length === 0}
+              onClick={() => {
+                triggerHaptic(10);
+                navigate(`/s/${salonSlug}/details`);
+              }}
+              whileTap={{ scale: 0.97 }}
+            >
+              <span>Continue</span>
+              <ArrowRightIcon size={16} />
+            </motion.button>
           </div>
-          <motion.button
-            className="cart-continue-btn"
-            type="button"
-            disabled={selected.length === 0}
-            onClick={() => navigate(`/s/${salonSlug}/details`)}
-            whileTap={{ scale: 0.97 }}
-          >
-            <span>Continue</span>
-            <ArrowRightIcon size={16} />
-          </motion.button>
+
+          <BottomNav salonSlug={salonSlug} selectedCount={selected.length} />
         </div>
+
+        {/* Selected Services Review Bottom Sheet */}
+        <BottomSheet
+          open={reviewSheetOpen && selected.length > 0}
+          onClose={() => setReviewSheetOpen(false)}
+          title="Selected services"
+          subtitle={`${selected.length} ${selected.length === 1 ? "service" : "services"} · ${totalDuration} mins total`}
+        >
+          <div className="sheet-selected-list">
+            {selected.map((service) => (
+              <div className="sheet-selected-item" key={service.id}>
+                <div className="sheet-selected-copy">
+                  <strong>{service.name}</strong>
+                  <span className="tabular">
+                    {service.estimatedDuration} mins · ₹{service.price}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="sheet-remove-btn"
+                  aria-label={`Remove ${service.name}`}
+                  onClick={() => toggle(service.id)}
+                >
+                  <TrashIcon size={15} />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="sheet-selected-footer">
+            <div className="sheet-selected-total">
+              <span>Estimated total</span>
+              <strong className="tabular">₹{total}</strong>
+            </div>
+            <button
+              type="button"
+              className="primary-button full-width"
+              onClick={() => {
+                setReviewSheetOpen(false);
+                navigate(`/s/${salonSlug}/details`);
+              }}
+            >
+              <span>Continue to details</span>
+              <ArrowRightIcon size={16} />
+            </button>
+          </div>
+        </BottomSheet>
       </div>
     </main>
   );

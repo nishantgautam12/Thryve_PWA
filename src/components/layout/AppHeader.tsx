@@ -22,7 +22,7 @@ export function AppHeader({
         <div className="header-identity">
           {backTo ? (
             <button
-              className="icon-button back-button"
+              className="header-back-btn"
               type="button"
               aria-label="Back"
               onClick={() => navigate(backTo)}
@@ -30,12 +30,17 @@ export function AppHeader({
               <ArrowLeftIcon size={18} />
             </button>
           ) : null}
-          <div className="brand-lockup" aria-label="Thryve">
-            <span className="brand-mark">
-              <ThryveLogoMark size={20} />
-            </span>
-            <span className="brand-name">Thryve</span>
-          </div>
+
+          {title && backTo ? (
+            <span className="header-context-title">{title}</span>
+          ) : (
+            <div className="brand-lockup" aria-label="Thryve">
+              <span className="brand-mark">
+                <ThryveLogoMark size={18} />
+              </span>
+              <span className="brand-name">Thryve</span>
+            </div>
+          )}
         </div>
 
         {salonSlug ? (
@@ -53,8 +58,6 @@ export function AppHeader({
           </button>
         ) : null}
       </div>
-
-      {title ? <p className="header-page-title">{title}</p> : null}
     </header>
   );
 }

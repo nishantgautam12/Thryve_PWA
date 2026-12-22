@@ -9,13 +9,20 @@ import {
   isActiveVisitStatus,
   type QueueAvailability,
   type Salon,
+  type SalonBarber,
   type SalonService,
   type TrackingVisit,
 } from "../../../types/api";
 import { AppHeader } from "../../../components/layout/AppHeader";
+import { BottomNav } from "../../../components/layout/BottomNav";
+import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
+import { EASE_CALM, ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
+  CalendarClockIcon,
+  CategoryFallbackIcon,
+  ChevronRightIcon,
   ClockIcon,
   MailIcon,
   MapPinIcon,
@@ -25,6 +32,18 @@ import {
   UsersIcon,
 } from "../../../components/icons/Icons";
 import { SALON_HERO_IMAGE, getCategoryImage, getInitials } from "../../../lib/media/salonMedia";
+import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
+import { triggerHaptic } from "../../../lib/haptics";
+
+const WEEKDAYS = [
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+  "sunday",
+] as const;
 
 function formatTime(value: string) {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value);
@@ -94,11 +113,12 @@ function getQueueStatusMessage(status: QueueAvailability["status"]) {
 function SalonLandingSkeleton() {
   return (
     <main className="screen landing-screen">
-      <div className="phone-shell landing-shell">
+      <div className="phone-shell has-bottom-nav">
         <AppHeader />
         <div className="landing-skeleton" aria-label="Loading salon details" aria-busy="true">
-          <div className="skeleton-block skeleton-hero-card" />
-          <div className="skeleton-block skeleton-status" />
+          <div className="skeleton-block skeleton-hero-media" />
+          <div className="skeleton-block skeleton-title-line" />
+          <div className="skeleton-block skeleton-pulse-bar" />
           <div className="skeleton-block skeleton-section" />
         </div>
       </div>
@@ -106,18 +126,10 @@ function SalonLandingSkeleton() {
   );
 }
 
-const cardReveal = {
-  hidden: { opacity: 0, y: 12 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.34, ease: [0.22, 1, 0.36, 1] as const },
-  },
-};
-
 export function SalonLanding() {
   const { salonSlug = "" } = useParams();
   const navigate = useNavigate();
+  const journey = useOptionalJourney();
   const [salon, setSalon] = useState<Salon | null>(null);
   const [queue, setQueue] = useState<QueueAvailability | null>(null);
   const [services, setServices] = useState<SalonService[]>([]);
@@ -129,6 +141,9 @@ export function SalonLanding() {
   const [trackingCheckLoading, setTrackingCheckLoading] = useState(false);
   const [trackingCheckError, setTrackingCheckError] = useState("");
   const [heroImageFailed, setHeroImageFailed] = useState(false);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [infoSheetOpen, setInfoSheetOpen] = useState(false);
+  const [selectedBarber, setSelectedBarber] = useState<SalonBarber | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -300,113 +315,139 @@ export function SalonLanding() {
     queue.availableBarbers > 0
       ? `${queue.availableBarbers} available ${queue.availableBarbers === 1 ? "barber" : "barbers"}`
       : "No barbers available right now";
-  const activeTrackedVisit = trackedVisit && isActiveVisitStatus(trackedVisit.status);
+  const activeTrackedVisit = Boolean(trackedVisit && isActiveVisitStatus(trackedVisit.status));
   const registeredBarbers = queue.totalBarbers ?? salon.totalBarbers ?? salon.barbers.length;
+  const hasOperatingHours = Object.keys(salon.operatingHours ?? {}).length > 0;
 
   return (
     <main className="screen landing-screen">
-      <div className="phone-shell landing-shell">
-        {/* Top Storefront Header */}
+      <div className="phone-shell landing-shell has-bottom-nav has-floating-cta">
         <AppHeader
           salonSlug={salonSlug}
-          queueTokenNumber={activeTrackedVisit ? trackedVisit.tokenNumber : undefined}
+          queueTokenNumber={activeTrackedVisit && trackedVisit ? trackedVisit.tokenNumber : undefined}
         />
 
-        <div className="landing-scroll-body">
-          {/* Zomato/Swiggy Style Rounded Venue Showcase Card */}
-          <motion.section
-            className="venue-hero-card"
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div className={`venue-banner ${heroImageFailed ? "is-fallback" : ""}`}>
+        <div className="page-body landing-body">
+          {/* Editorial Studio Showcase */}
+          <ScreenReveal className="studio-hero">
+            <div className={`studio-photo-frame ${heroImageFailed ? "is-fallback" : ""}`}>
               {!heroImageFailed ? (
                 <img
                   src={SALON_HERO_IMAGE}
-                  alt=""
-                  className="venue-banner-photo"
+                  alt={`${salon.name} interior`}
+                  className="studio-photo"
                   onError={() => setHeroImageFailed(true)}
                 />
-              ) : null}
-              <div className="venue-banner-scrim" aria-hidden="true" />
-              <div className="venue-banner-top">
-                {salon.logoUrl ? (
-                  <img className="salon-hero-logo" src={salon.logoUrl} alt={`${salon.name} logo`} />
-                ) : (
-                  <span className="salon-hero-logo salon-hero-initials" aria-hidden="true">
-                    {initials}
-                  </span>
-                )}
+              ) : (
+                <div className="studio-photo-fallback" aria-hidden="true">
+                  <span className="studio-fallback-monogram">{initials}</span>
+                </div>
+              )}
+
+              <div className="studio-photo-overlay">
                 <span className={`queue-badge ${queue.acceptingEntries ? "is-open" : "is-closed"}`}>
                   <i aria-hidden="true" />
                   {getQueueStatusLabel(queue.status)}
                 </span>
               </div>
-              <div className="venue-banner-bottom">
-                <h1>{salon.name}</h1>
-                {address ? (
-                  <p className="salon-location">
-                    <MapPinIcon size={14} />
-                    <span>{address}</span>
-                  </p>
-                ) : null}
-              </div>
             </div>
 
-            {/* Swiggy-style 3-Metric Pulse Bar directly docked below Banner */}
-            <div className="venue-pulse-bar" aria-label="Current salon status">
-              <div className="venue-pulse-cell">
-                <span className="venue-pulse-label">
+            <div className="studio-identity">
+              <div className="studio-identity-row">
+                {salon.logoUrl && !failedImages["logo"] ? (
+                  <img
+                    className="studio-logo"
+                    src={salon.logoUrl}
+                    alt={`${salon.name} logo`}
+                    onError={() => setFailedImages((c) => ({ ...c, logo: true }))}
+                  />
+                ) : (
+                  <span className="studio-logo studio-logo-initials" aria-hidden="true">
+                    {initials}
+                  </span>
+                )}
+
+                <div className="studio-title-block">
+                  <h1>{salon.name}</h1>
+                  {address ? (
+                    <p className="studio-address">
+                      <MapPinIcon size={13} />
+                      <span>{address}</span>
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+
+              {salon.description ? <p className="studio-bio">{salon.description}</p> : null}
+
+              {(hasOperatingHours || salon.phone || salon.contactEmail) ? (
+                <button
+                  type="button"
+                  className="studio-hours-pill"
+                  onClick={() => setInfoSheetOpen(true)}
+                >
+                  <CalendarClockIcon size={14} />
+                  <span>{today.label}</span>
+                  <span className="studio-hours-action">Hours & info</span>
+                </button>
+              ) : null}
+            </div>
+          </ScreenReveal>
+
+          {/* Architectural 3-Column Live Pulse Strip */}
+          <ScreenReveal delay={0.05}>
+            <section className="studio-pulse-strip" aria-label="Current salon status">
+              <div className="pulse-cell">
+                <span className="pulse-label">
+                  <UsersIcon size={13} />
+                  In queue
+                </span>
+                <strong className="tabular">{queue.waitingCount}</strong>
+                <small>customers waiting</small>
+              </div>
+              <div className="pulse-cell">
+                <span className="pulse-label">
+                  <ScissorsIcon size={13} />
+                  Active barbers
+                </span>
+                <strong className="tabular">{queue.activeBarbers}</strong>
+                <small>{barberAvailabilitySummary}</small>
+                <small>{registeredBarbers} registered</small>
+              </div>
+              <div className="pulse-cell">
+                <span className="pulse-label">
                   <ClockIcon size={13} />
                   Today
                 </span>
                 <strong>{today.close ? `Until ${today.close}` : today.label}</strong>
                 <small>{queue.acceptingEntries ? "Open now" : getQueueStatusLabel(queue.status)}</small>
               </div>
-              <div className="venue-pulse-cell">
-                <span className="venue-pulse-label">
-                  <ScissorsIcon size={13} />
-                  Active barbers
-                </span>
-                <strong>{queue.activeBarbers}</strong>
-                <small>{barberAvailabilitySummary}</small>
-                <small>{registeredBarbers} registered</small>
-              </div>
-              <div className="venue-pulse-cell">
-                <span className="venue-pulse-label">
-                  <UsersIcon size={13} />
-                  In queue
-                </span>
-                <strong>{queue.waitingCount}</strong>
-                <small>customers waiting</small>
-              </div>
-            </div>
-          </motion.section>
-
-          {salon.description ? <p className="venue-bio">{salon.description}</p> : null}
+            </section>
+          </ScreenReveal>
 
           {trackingCheckError ? (
-            <p className="queue-availability-note" role="alert">
-              Couldn't verify your saved queue entry. Retry before starting another booking.{" "}
+            <p className="notice-banner is-warn" role="alert">
+              <span>
+                Couldn't verify your saved queue entry. Retry before starting another booking.
+              </span>
               <button type="button" onClick={() => setRefresh((value) => value + 1)}>
                 Retry
               </button>
             </p>
           ) : null}
 
-          {/* Active Queue Callout */}
+          {/* Active or Recent Queue Pass Callout */}
           {trackedVisit ? (
             <motion.section
-              className={`queue-alert-card ${activeTrackedVisit ? "is-active" : ""}`}
+              className={`queue-pass-callout ${activeTrackedVisit ? "is-active" : "is-recent"}`}
               aria-label="Your current queue entry"
-              variants={cardReveal}
-              initial="hidden"
-              animate="visible"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, ease: EASE_CALM }}
             >
-              <div className="queue-alert-top">
-                <div>
-                  <span className="queue-alert-kicker">
+              <div className="pass-callout-top">
+                <div className="pass-callout-heading">
+                  <span className="pass-callout-kicker">
                     {activeTrackedVisit ? "Active Visit" : "Recent Visit"}
                   </span>
                   <strong>
@@ -416,20 +457,24 @@ export function SalonLanding() {
                   </strong>
                 </div>
                 <span className={`status-pill status-${trackedVisit.status.toLowerCase()}`}>
-                  {trackedVisit.status === "ASSIGNED"
-                    ? "Called"
-                    : trackedVisit.status === "SKIPPED"
-                      ? "No show"
-                      : trackedVisit.status.replaceAll("_", " ")}
+                  {trackedVisit.status === "WAITING"
+                    ? "Waiting"
+                    : trackedVisit.status === "ASSIGNED"
+                      ? "Called"
+                      : trackedVisit.status === "IN_PROGRESS"
+                        ? "In service"
+                        : trackedVisit.status === "COMPLETED"
+                          ? "Completed"
+                          : "No show"}
                 </span>
               </div>
 
-              <div className="queue-alert-bottom">
+              <div className="pass-callout-bottom">
                 <div>
-                  <p className="queue-alert-token">
+                  <p className="pass-callout-token tabular">
                     Token #T-{String(trackedVisit.tokenNumber).padStart(3, "0")}
                   </p>
-                  <p className="queue-alert-details">
+                  <p className="pass-callout-meta tabular">
                     {trackedVisit.queuePosition !== null
                       ? `Position ${trackedVisit.queuePosition}`
                       : "Position unavailable"}
@@ -448,7 +493,7 @@ export function SalonLanding() {
                 </div>
                 <button
                   type="button"
-                  className="queue-alert-cta"
+                  className="pass-callout-cta"
                   onClick={() => navigate(`/s/${salonSlug}/queue`)}
                 >
                   Open
@@ -459,222 +504,358 @@ export function SalonLanding() {
           ) : null}
 
           {refreshError ? (
-            <p className="queue-availability-note" role="status">
+            <p className="notice-banner" role="status">
               Availability may be out of date. The page will retry automatically.
             </p>
           ) : null}
 
-          {/* Swiggy/Zomato Horizontal Photo Category Stories */}
+          {/* Category Discovery Strip */}
           {categories.length > 0 ? (
-            <section className="story-categories-section" aria-label="Browse services">
+            <ScreenReveal delay={0.08} className="landing-section">
               <div className="section-heading">
-                <h2>Explore menu</h2>
+                <h2>Explore services</h2>
                 <button
                   type="button"
                   className="inline-link"
                   onClick={() => navigate(`/s/${salonSlug}/services`)}
                 >
                   Full menu
-                  <ArrowRightIcon size={14} />
+                  <ChevronRightIcon size={14} />
                 </button>
               </div>
-              <div className="story-carousel">
+              <div className="category-tile-strip">
                 {categories.map((category) => (
                   <button
                     key={category}
                     type="button"
-                    className="story-category-item"
-                    onClick={() =>
-                      navigate(`/s/${salonSlug}/services?category=${encodeURIComponent(category)}`)
-                    }
+                    className="category-tile"
+                    onClick={() => {
+                      triggerHaptic(6);
+                      navigate(`/s/${salonSlug}/services?category=${encodeURIComponent(category)}`);
+                    }}
                   >
-                    <span className="story-thumb">
-                      <img src={getCategoryImage(category)} alt="" loading="lazy" />
+                    <span className="category-tile-media">
+                      {!failedImages[`cat-${category}`] ? (
+                        <img
+                          src={getCategoryImage(category)}
+                          alt=""
+                          loading="lazy"
+                          onError={() =>
+                            setFailedImages((c) => ({ ...c, [`cat-${category}`]: true }))
+                          }
+                        />
+                      ) : (
+                        <CategoryFallbackIcon category={category} size={18} />
+                      )}
                     </span>
-                    <span className="story-label">{categoryLabel(category)}</span>
+                    <span className="category-tile-label">{categoryLabel(category)}</span>
                   </button>
                 ))}
                 <button
                   type="button"
-                  className="story-category-item"
-                  onClick={() => navigate(`/s/${salonSlug}/services`)}
+                  className="category-tile"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    navigate(`/s/${salonSlug}/services`);
+                  }}
                 >
-                  <span className="story-thumb is-all">
-                    <MoreDotsIcon size={20} />
+                  <span className="category-tile-media is-all">
+                    <MoreDotsIcon size={18} />
                   </span>
-                  <span className="story-label">All</span>
+                  <span className="category-tile-label">All</span>
                 </button>
               </div>
-            </section>
+            </ScreenReveal>
           ) : null}
 
-          {/* Horizontal Stylist Story Avatars */}
+          {/* Stylist Team Strip */}
           {salon.barbers.length > 0 ? (
-            <motion.section
-              className="barber-availability-section"
-              aria-label="Barber availability"
-              variants={cardReveal}
-              initial="hidden"
-              animate="visible"
-            >
-              <div className="section-heading">
-                <h2>Barber availability</h2>
-                <span className="section-meta-count">{salon.barbers.length} stylists</span>
-              </div>
-              <div className="barber-story-strip">
-                {salon.barbers.map((barber) => (
-                  <article className="barber-story-card" key={barber.id}>
-                    <div
-                      className={`barber-story-ring status-ring-${barber.availability.toLowerCase()}`}
+            <ScreenReveal delay={0.11} className="landing-section">
+              <section aria-label="Barber availability">
+                <div className="section-heading">
+                  <h2>Barber availability</h2>
+                  <span className="section-meta-count tabular">{salon.barbers.length} stylists</span>
+                </div>
+                <div className="barber-strip">
+                  {salon.barbers.map((barber) => (
+                    <article
+                      className="barber-tile"
+                      key={barber.id}
+                      onClick={() => {
+                        triggerHaptic(6);
+                        setSelectedBarber(barber);
+                      }}
                     >
-                      {barber.profileImageUrl ? (
-                        <img src={barber.profileImageUrl} alt="" loading="lazy" />
-                      ) : (
-                        <span className="barber-avatar" aria-hidden="true">
-                          {getInitials(barber.name, "B")}
-                        </span>
-                      )}
-                    </div>
-                    <h3>{barber.name ?? "Barber"}</h3>
-                    <p className={`barber-status barber-status-${barber.availability.toLowerCase()}`}>
-                      <span className="barber-status-dot" aria-hidden="true" />
-                      {barber.availability === "AVAILABLE"
-                        ? "Available"
-                        : barber.availability === "BUSY"
-                          ? "Serving a customer"
-                          : "Offline"}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            </motion.section>
+                      <div
+                        className={`barber-ring status-ring-${barber.availability.toLowerCase()}`}
+                      >
+                        {barber.profileImageUrl && !failedImages[`barber-${barber.id}`] ? (
+                          <img
+                            src={barber.profileImageUrl}
+                            alt=""
+                            loading="lazy"
+                            onError={() =>
+                              setFailedImages((c) => ({ ...c, [`barber-${barber.id}`]: true }))
+                            }
+                          />
+                        ) : (
+                          <span className="barber-initials" aria-hidden="true">
+                            {getInitials(barber.name, "B")}
+                          </span>
+                        )}
+                      </div>
+                      <h3>{barber.name ?? "Barber"}</h3>
+                      <p
+                        className={`barber-status barber-status-${barber.availability.toLowerCase()}`}
+                      >
+                        <span className="barber-status-dot" aria-hidden="true" />
+                        {barber.availability === "AVAILABLE"
+                          ? "Available"
+                          : barber.availability === "BUSY"
+                            ? "Serving a customer"
+                            : "Offline"}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            </ScreenReveal>
           ) : null}
 
-          {/* Zomato/Swiggy Split Dish/Service Cards Preview */}
+          {/* Curated Service Menu Preview */}
           {services.length > 0 ? (
-            <motion.section
-              className="landing-service-preview"
-              aria-label="Popular salon services"
-              variants={cardReveal}
-              initial="hidden"
-              animate="visible"
-            >
-              <div className="section-heading">
-                <h2>Popular services</h2>
-                <button
-                  type="button"
-                  className="inline-link"
-                  onClick={() => navigate(`/s/${salonSlug}/services`)}
-                >
-                  See all
-                  <ArrowRightIcon size={14} />
-                </button>
-              </div>
-              <div className="swiggy-preview-list">
-                {services.slice(0, 3).map((service) => (
-                  <article
-                    className="swiggy-menu-card is-preview"
-                    key={service.id}
-                    onClick={() =>
-                      navigate(
-                        `/s/${salonSlug}/services?category=${encodeURIComponent(service.category)}`,
-                      )
-                    }
+            <ScreenReveal delay={0.14} className="landing-section">
+              <section aria-label="Popular salon services">
+                <div className="section-heading">
+                  <h2>Popular services</h2>
+                  <button
+                    type="button"
+                    className="inline-link"
+                    onClick={() => navigate(`/s/${salonSlug}/services`)}
                   >
-                    <div className="swiggy-menu-copy">
-                      <span className="swiggy-category-pill">{service.category}</span>
-                      <h3>{service.name}</h3>
-                      <div className="swiggy-price-duration">
-                        <strong className="service-price">₹{service.price}</strong>
-                        <span className="service-duration-chip">
-                          <ClockIcon size={12} />
-                          {service.estimatedDuration} min
+                    See all
+                    <ChevronRightIcon size={14} />
+                  </button>
+                </div>
+                <div className="editorial-preview-list">
+                  {services.slice(0, 4).map((service) => (
+                    <button
+                      type="button"
+                      className="editorial-preview-row"
+                      key={service.id}
+                      onClick={() => {
+                        triggerHaptic(6);
+                        navigate(
+                          `/s/${salonSlug}/services?category=${encodeURIComponent(service.category)}`,
+                        );
+                      }}
+                    >
+                      <div className="preview-row-media">
+                        {!failedImages[`svc-${service.id}`] ? (
+                          <img
+                            src={getCategoryImage(service.category)}
+                            alt=""
+                            loading="lazy"
+                            onError={() =>
+                              setFailedImages((c) => ({ ...c, [`svc-${service.id}`]: true }))
+                            }
+                          />
+                        ) : (
+                          <CategoryFallbackIcon category={service.category} size={16} />
+                        )}
+                      </div>
+                      <div className="preview-row-copy">
+                        <span className="preview-row-name">{service.name}</span>
+                        <span className="preview-row-meta tabular">
+                          {service.category} · {service.estimatedDuration} min
                         </span>
                       </div>
-                      {service.description ? (
-                        <p className="swiggy-menu-desc">{service.description}</p>
-                      ) : null}
-                    </div>
-                    <div className="swiggy-menu-media">
-                      <img
-                        src={getCategoryImage(service.category)}
-                        alt=""
-                        loading="lazy"
-                        className="swiggy-menu-photo"
-                      />
-                      <span className="swiggy-add-badge">Book</span>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </motion.section>
+                      <div className="preview-row-end">
+                        <strong className="tabular">₹{service.price}</strong>
+                        <ChevronRightIcon size={15} />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </ScreenReveal>
           ) : (
             <p className="landing-empty">This salon has not added any active services yet.</p>
           )}
 
+          {/* Contact Row */}
           {salon.phone || salon.contactEmail ? (
-            <section className="salon-contact" aria-label="Salon contact">
-              <div className="section-heading">
-                <h2>Questions? Get in touch</h2>
-              </div>
-              <div className="contact-links">
-                {salon.phone ? (
-                  <a href={`tel:${salon.phone}`} className="contact-row">
-                    <span className="contact-row-label">
-                      <PhoneIcon size={15} />
-                      Call salon
-                    </span>
-                    <span className="contact-row-value">{salon.phone}</span>
-                  </a>
-                ) : null}
-                {salon.contactEmail ? (
-                  <a href={`mailto:${salon.contactEmail}`} className="contact-row">
-                    <span className="contact-row-label">
-                      <MailIcon size={15} />
-                      Email salon
-                    </span>
-                    <span className="contact-row-value">{salon.contactEmail}</span>
-                  </a>
-                ) : null}
-              </div>
-            </section>
+            <ScreenReveal delay={0.17} className="landing-section">
+              <section aria-label="Salon contact">
+                <div className="section-heading">
+                  <h2>Get in touch</h2>
+                </div>
+                <div className="contact-group">
+                  {salon.phone ? (
+                    <a href={`tel:${salon.phone}`} className="contact-row">
+                      <span className="contact-row-label">
+                        <PhoneIcon size={15} />
+                        <span>Call salon</span>
+                      </span>
+                      <span className="contact-row-value tabular">{salon.phone}</span>
+                    </a>
+                  ) : null}
+                  {salon.contactEmail ? (
+                    <a href={`mailto:${salon.contactEmail}`} className="contact-row">
+                      <span className="contact-row-label">
+                        <MailIcon size={15} />
+                        <span>Email salon</span>
+                      </span>
+                      <span className="contact-row-value">{salon.contactEmail}</span>
+                    </a>
+                  ) : null}
+                </div>
+              </section>
+            </ScreenReveal>
           ) : null}
         </div>
 
-        {/* Swiggy/Zomato Floating Sticky CTA Dock */}
-        <div className="floating-bottom-dock">
-          <motion.button
-            className="primary-button full-width cta-shimmer"
-            type="button"
-            disabled={
-              (!activeTrackedVisit && !hasServices) ||
-              trackingCheckLoading ||
-              Boolean(trackingCheckError)
-            }
-            onClick={() =>
-              activeTrackedVisit
-                ? navigate(`/s/${salonSlug}/queue`)
-                : navigate(`/s/${salonSlug}/services`)
-            }
-            whileTap={{ scale: 0.985 }}
-          >
-            <span>
-              {activeTrackedVisit
-                ? "View My Queue"
-                : trackingCheckLoading
-                  ? "Checking My Queue…"
-                  : hasServices
-                    ? "Book Your Turn"
-                    : "No services available"}
-            </span>
-            <ArrowRightIcon size={17} />
-          </motion.button>
-          {!queue.acceptingEntries ? (
-            <p className="dock-status-note" role="status">
-              {getQueueStatusMessage(queue.status)}
-            </p>
-          ) : null}
+        <div className="bottom-chrome-stack">
+          {/* Sticky Primary Action Dock above Bottom Tab Bar */}
+          <div className="floating-cta-above-nav">
+            <motion.button
+              className="primary-button full-width"
+              type="button"
+              disabled={
+                (!activeTrackedVisit && !hasServices) ||
+                trackingCheckLoading ||
+                Boolean(trackingCheckError)
+              }
+              onClick={() => {
+                triggerHaptic(10);
+                if (activeTrackedVisit) {
+                  navigate(`/s/${salonSlug}/queue`);
+                } else {
+                  navigate(`/s/${salonSlug}/services`);
+                }
+              }}
+              whileTap={{ scale: 0.98 }}
+            >
+              <span>
+                {activeTrackedVisit
+                  ? "View My Queue"
+                  : trackingCheckLoading
+                    ? "Checking My Queue…"
+                    : hasServices
+                      ? "Book Your Turn"
+                      : "No services available"}
+              </span>
+              <ArrowRightIcon size={17} />
+            </motion.button>
+            {!queue.acceptingEntries ? (
+              <p className="dock-status-note" role="status">
+                {getQueueStatusMessage(queue.status)}
+              </p>
+            ) : null}
+          </div>
+
+          <BottomNav
+            salonSlug={salonSlug}
+            selectedCount={journey?.selectedIds.length ?? 0}
+            hasActiveQueue={activeTrackedVisit}
+          />
         </div>
+
+        {/* Salon Hours & Contact Bottom Sheet */}
+        <BottomSheet
+          open={infoSheetOpen}
+          onClose={() => setInfoSheetOpen(false)}
+          title={salon.name}
+          subtitle={address || "Salon schedule & details"}
+        >
+          <div className="sheet-schedule-list">
+            {WEEKDAYS.map((day) => {
+              const period = salon.operatingHours?.[day];
+              return (
+                <div className="sheet-schedule-row" key={day}>
+                  <span className="sheet-day-name">
+                    {day.charAt(0).toUpperCase() + day.slice(1)}
+                  </span>
+                  <span className="sheet-day-hours tabular">
+                    {!period
+                      ? "Not listed"
+                      : period.closed
+                        ? "Closed"
+                        : `${formatTime(period.open)} – ${formatTime(period.close)}`}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {salon.phone || salon.contactEmail ? (
+            <div className="sheet-contact-actions">
+              {salon.phone ? (
+                <a href={`tel:${salon.phone}`} className="secondary-button full-width">
+                  <PhoneIcon size={15} />
+                  <span>Call {salon.phone}</span>
+                </a>
+              ) : null}
+              {salon.contactEmail ? (
+                <a href={`mailto:${salon.contactEmail}`} className="secondary-button full-width">
+                  <MailIcon size={15} />
+                  <span>Email {salon.contactEmail}</span>
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+        </BottomSheet>
+
+        {/* Barber Quick Detail Sheet */}
+        <BottomSheet
+          open={Boolean(selectedBarber)}
+          onClose={() => setSelectedBarber(null)}
+          title={selectedBarber?.name || "Stylist"}
+          subtitle={salon.name}
+        >
+          {selectedBarber ? (
+            <div className="sheet-barber-detail">
+              <div className="sheet-barber-profile">
+                <div
+                  className={`barber-ring status-ring-${selectedBarber.availability.toLowerCase()}`}
+                >
+                  {selectedBarber.profileImageUrl ? (
+                    <img src={selectedBarber.profileImageUrl} alt="" />
+                  ) : (
+                    <span className="barber-initials" aria-hidden="true">
+                      {getInitials(selectedBarber.name, "B")}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <p className="sheet-barber-status-label">
+                    {selectedBarber.availability === "AVAILABLE"
+                      ? "Currently available for walk-ins"
+                      : selectedBarber.availability === "BUSY"
+                        ? "Currently serving a customer"
+                        : "Currently offline"}
+                  </p>
+                  <p className="sheet-barber-hint">
+                    Queue assignments are balanced automatically across available stylists. You can
+                    also mention a preference in your visit notes.
+                  </p>
+                </div>
+              </div>
+              {hasServices && !activeTrackedVisit ? (
+                <button
+                  type="button"
+                  className="primary-button full-width"
+                  onClick={() => {
+                    setSelectedBarber(null);
+                    navigate(`/s/${salonSlug}/services`);
+                  }}
+                >
+                  <span>Browse services</span>
+                  <ArrowRightIcon size={16} />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </BottomSheet>
       </div>
     </main>
   );

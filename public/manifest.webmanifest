@@ -1,13 +1,13 @@
 {
   "name": "Thryve",
   "short_name": "Thryve",
-  "description": "Join and track your salon queue.",
+  "description": "Discover salons and track your live queue effortlessly.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F5F2FA",
-  "theme_color": "#5B439E",
+  "background_color": "#F5F4F0",
+  "theme_color": "#1D3B32",
   "icons": [
     {
       "src": "/icons/icon.svg",
