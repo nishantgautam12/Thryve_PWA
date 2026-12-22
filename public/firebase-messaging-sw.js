@@ -1,0 +1,57 @@
+/* Thryve Customer WebApp — Firebase Cloud Messaging Service Worker
+ * Handles background push updates using stable visit tags so Android/Chrome
+ * replaces the active queue notification instead of stacking duplicates.
+ *
+ * NOTE: Dismissing a notification NEVER cancels the customer's queue visit.
+ */
+
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  let payload = {};
+  try {
+    payload = event.data.json();
+  } catch {
+    payload = { notification: { title: "Thryve — Live Queue", body: event.data.text() } };
+  }
+
+  const notification = payload.notification || {};
+  const data = payload.data || {};
+  const title = notification.title || data.title || "Thryve — Live Queue";
+  const body = notification.body || data.body || "Your queue status has been updated.";
+  const tag = notification.tag || data.tag || (data.visitId ? `thryve-queue-${data.visitId}` : "thryve-queue");
+  const deepLink = data.deepLink || payload.fcmOptions?.link || "/";
+  const isTerminal = data.type === "QUEUE_TERMINAL";
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag,
+      renotify: data.renotify === "true" || isTerminal,
+      requireInteraction: data.requireInteraction === "true" && !isTerminal,
+      data: { deepLink, visitId: data.visitId, type: data.type },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawLink = event.notification.data?.deepLink || "/";
+  const targetUrl = new URL(rawLink, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          return client.navigate(targetUrl).then(() => client.focus()).catch(() => client.focus());
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    }),
+  );
+});
+
+// Notification close intentionally does NOT cancel the booking or modify queue state.
+self.addEventListener("notificationclose", () => {});
