@@ -1,5 +1,5 @@
 import { ApiError, apiRequest } from "../../../lib/api/client";
-import type { JoinQueueResponse, TrackingVisit } from "../../../types/api";
+import type { HistoryVisit, JoinQueueResponse, TrackingVisit } from "../../../types/api";
 import { getTrackingToken, removeTrackingToken } from "./tracking-reference";
 
 export type JoinQueueInput = {
@@ -10,16 +10,21 @@ export type JoinQueueInput = {
   notificationConsent?: { webPush: boolean; whatsapp: boolean; sms: boolean };
 };
 
+export type MyQueueResponse = {
+  visit: TrackingVisit | null;
+  lastCompletedVisit?: TrackingVisit | null;
+};
+
 export const queueApi = {
-  myQueue: async (slug: string) => {
-    const result = await apiRequest<{ visit: TrackingVisit | null }>(
+  myQueue: async (slug: string): Promise<MyQueueResponse> => {
+    const result = await apiRequest<MyQueueResponse>(
       `/public/salons/${encodeURIComponent(slug)}/my-queue`,
     );
     if (result.visit) return result;
     const token = getTrackingToken(slug);
     if (!token) return result;
     try {
-      return await apiRequest<{ visit: TrackingVisit }>(
+      return await apiRequest<MyQueueResponse>(
         `/public/salons/${encodeURIComponent(slug)}/my-queue/recover`,
         { method: "POST", body: JSON.stringify({ token }) },
       );
@@ -42,4 +47,21 @@ export const queueApi = {
       method: "POST",
       body: JSON.stringify({ token }),
     }),
+  submitReviewByToken: (token: string, rating: number, comment?: string) =>
+    apiRequest<{ visit: TrackingVisit }>("/public/tracking/review", {
+      method: "POST",
+      body: JSON.stringify({ token, rating, ...(comment?.trim() ? { comment: comment.trim() } : {}) }),
+    }),
+  submitReviewForSession: (slug: string, visitId: string, rating: number, comment?: string) =>
+    apiRequest<{ visit: TrackingVisit }>(
+      `/public/salons/${encodeURIComponent(slug)}/visits/${encodeURIComponent(visitId)}/review`,
+      {
+        method: "POST",
+        body: JSON.stringify({ rating, ...(comment?.trim() ? { comment: comment.trim() } : {}) }),
+      },
+    ),
+  getAllHistory: () =>
+    apiRequest<{ visits: HistoryVisit[] }>("/public/customer/history"),
+  getSalonHistory: (slug: string) =>
+    apiRequest<{ visits: HistoryVisit[] }>(`/public/salons/${encodeURIComponent(slug)}/history`),
 };

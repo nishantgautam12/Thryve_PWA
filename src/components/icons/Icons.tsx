@@ -321,6 +321,27 @@ export function CategoryFallbackIcon({ category, size = 18 }: { category: string
   return <ScissorsIcon size={size} />;
 }
 
+export function HistoryIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M3.8 12a8.2 8.2 0 1 0 2.4-5.8L3.8 8.6" />
+      <path d="M3.8 4.2v4.4h4.4" />
+      <path d="M12 7.8v4.5l3 1.8" />
+    </IconBase>
+  );
+}
+
+export function StarIcon({ filled = false, ...props }: IconProps & { filled?: boolean }) {
+  return (
+    <IconBase {...props}>
+      <path
+        d="M12 3.2l2.6 5.3 5.9.9-4.3 4.2 1 5.9L12 16.7l-5.2 2.8 1-5.9-4.3-4.2 5.9-.9L12 3.2z"
+        fill={filled ? "currentColor" : "none"}
+      />
+    </IconBase>
+  );
+}
+
 export function EmptyQueueIllustration() {
   return (
     <svg width="108" height="88" viewBox="0 0 108 88" fill="none" aria-hidden="true">

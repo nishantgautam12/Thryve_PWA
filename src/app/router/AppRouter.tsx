@@ -6,6 +6,7 @@ import { ServicesPage } from "../../features/services/components/ServicesPage";
 import { DetailsPage } from "../../features/customer/components/DetailsPage";
 import { ConfirmationPage } from "../../features/queue/components/ConfirmationPage";
 import { TrackingPage } from "../../features/queue/components/TrackingPage";
+import { HistoryPage } from "../../features/history/components/HistoryPage";
 import { FeedbackState } from "../../components/feedback/FeedbackState";
 
 export function SalonJourneyLayout() {
@@ -37,6 +38,7 @@ export function AppRouter() {
             <Route path="details" element={<DetailsPage />} />
             <Route path="confirmation" element={<ConfirmationPage />} />
             <Route path="queue" element={<TrackingPage />} />
+            <Route path="history" element={<HistoryPage />} />
           </Route>
           <Route path="/q/:trackingToken" element={<TrackingPage />} />
           <Route

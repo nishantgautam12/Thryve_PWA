@@ -74,18 +74,59 @@ export type JoinQueueResponse = {
   idempotentReplay: boolean;
 };
 
+export type VisitServiceDetail = {
+  name: string;
+  price: number;
+  durationMinutes: number;
+  kind?: "REQUESTED" | "ADDITIONAL";
+};
+
+export type VisitReview = {
+  rating: number;
+  comment?: string;
+  submittedAt: string;
+};
+
+export type HistoryVisit = {
+  visitId: string;
+  tokenNumber: number;
+  status: "COMPLETED" | "SKIPPED";
+  joinedAt: string;
+  completedAt?: string;
+  skippedAt?: string;
+  services: VisitServiceDetail[];
+  serviceTotal: number;
+  salon?: {
+    id: string;
+    name: string;
+    slug: string;
+    timezone: string;
+    logoUrl?: string;
+  };
+  assignedBarber?: {
+    name?: string;
+    profileImageUrl?: string;
+  };
+  review?: VisitReview;
+};
+
 export type TrackingVisit = {
+  visitId?: string;
   tokenNumber: number;
   status: "WAITING" | "ASSIGNED" | "IN_PROGRESS" | "COMPLETED" | "SKIPPED";
   queuePosition: number | null;
   customersAhead: number | null;
   joinedAt: string;
   services: string[];
+  serviceDetails?: VisitServiceDetail[];
+  serviceTotal?: number;
   estimatedWait: { minMinutes: number; maxMinutes: number; isEstimate: true };
   waitEstimateAvailable: boolean;
   estimateUpdatedAt?: string;
   serviceStartedAt?: string;
   expectedCompletionAt?: string;
+  completedAt?: string;
+  review?: VisitReview;
   lastUpdatedAt: string;
   salon?: {
     name: string;

@@ -6,6 +6,7 @@ import { AppHeader } from "../../../components/layout/AppHeader";
 import { BottomNav } from "../../../components/layout/BottomNav";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
+import { ServiceCompletedModal, type CompletedReceiptData } from "./ServiceCompletedModal";
 import { KineticLoader } from "../../../components/motion/QueueAnimations";
 import { EASE_CALM, ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
@@ -98,14 +99,17 @@ export function TrackingPage() {
   const [shareMessage, setShareMessage] = useState("");
   const [barberSheetOpen, setBarberSheetOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [completedModalOpen, setCompletedModalOpen] = useState(false);
+  const [dismissedCompletedId, setDismissedCompletedId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setRefreshing(true);
     const request = isMyQueueRoute
-      ? queueApi.myQueue(salonSlug).then(({ visit: currentVisit }) => {
-          if (active) setQueueNotFound(!currentVisit);
-          return currentVisit ? { visit: currentVisit } : null;
+      ? queueApi.myQueue(salonSlug).then((res) => {
+          const resolvedVisit = res.visit ?? res.lastCompletedVisit ?? null;
+          if (active) setQueueNotFound(!resolvedVisit);
+          return resolvedVisit ? { visit: resolvedVisit } : null;
         })
       : queueApi.track(trackingToken).then((result) => {
           if (active) setQueueNotFound(false);
@@ -116,6 +120,12 @@ export function TrackingPage() {
         if (!active || !result) return;
         const { visit: currentVisit } = result;
         setVisit(currentVisit);
+        if (currentVisit.status === "COMPLETED") {
+          const key = currentVisit.visitId || String(currentVisit.tokenNumber);
+          if (dismissedCompletedId !== key) {
+            setCompletedModalOpen(true);
+          }
+        }
         if (
           !isMyQueueRoute &&
           currentVisit.salon?.slug &&
@@ -145,7 +155,7 @@ export function TrackingPage() {
     return () => {
       active = false;
     };
-  }, [trackingToken, salonSlug, isMyQueueRoute, refresh]);
+  }, [trackingToken, salonSlug, isMyQueueRoute, refresh, dismissedCompletedId]);
 
   useEffect(() => {
     const socketTrackingToken =
@@ -472,8 +482,18 @@ export function TrackingPage() {
               This visit was marked as a no-show. Contact the salon if you need help.
             </div>
           ) : visit.status === "COMPLETED" ? (
-            <div className="notice-banner is-open" role="status">
-              Your visit is complete. Thank you for choosing {visit.salon?.name ?? "this salon"}.
+            <div className="notice-banner is-open completed-inline-banner" role="status">
+              <span>Your service is finished. Thank you for choosing {visit.salon?.name ?? "this salon"}!</span>
+              <button
+                type="button"
+                className="completed-reopen-btn"
+                onClick={() => {
+                  triggerHaptic(6);
+                  setCompletedModalOpen(true);
+                }}
+              >
+                {visit.review ? "View receipt" : "Receipt & review"}
+              </button>
             </div>
           ) : visit.status === "IN_PROGRESS" ? (
             <div className="notice-banner is-open" role="status">
@@ -662,6 +682,43 @@ export function TrackingPage() {
             ) : null}
           </div>
         </BottomSheet>
+        {/* Service Completed Celebration & Review Modal */}
+        <ServiceCompletedModal
+          open={completedModalOpen && visit.status === "COMPLETED"}
+          receipt={
+            {
+              visitId: visit.visitId,
+              tokenNumber: visit.tokenNumber,
+              salonName: visit.salon?.name,
+              salonSlug: resolvedSalonSlug,
+              barberName: visit.assignedBarber?.name,
+              barberImageUrl: visit.assignedBarber?.profileImageUrl,
+              services: visit.services,
+              serviceDetails: visit.serviceDetails,
+              serviceTotal: visit.serviceTotal,
+              completedAt: visit.completedAt || visit.lastUpdatedAt,
+              review: visit.review,
+            } satisfies CompletedReceiptData
+          }
+          onClose={() => {
+            setCompletedModalOpen(false);
+            setDismissedCompletedId(visit.visitId || String(visit.tokenNumber));
+          }}
+          onViewHistory={
+            resolvedSalonSlug ? () => navigate(`/s/${encodeURIComponent(resolvedSalonSlug)}/history`) : undefined
+          }
+          onSubmitReview={async (rating, comment) => {
+            const activeToken = trackingToken || (resolvedSalonSlug ? getTrackingToken(resolvedSalonSlug) : null);
+            const response = activeToken
+              ? await queueApi.submitReviewByToken(activeToken, rating, comment)
+              : resolvedSalonSlug && visit.visitId
+                ? await queueApi.submitReviewForSession(resolvedSalonSlug, visit.visitId, rating, comment)
+                : null;
+            if (response?.visit) {
+              setVisit(response.visit);
+            }
+          }}
+        />
       </div>
     </main>
   );

@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom";
 import { motion } from "framer-motion";
-import { GridListIcon, StorefrontIcon, TicketIcon } from "../icons/Icons";
+import { GridListIcon, HistoryIcon, StorefrontIcon, TicketIcon } from "../icons/Icons";
 import { SPRING_SNAPPY } from "../motion/MotionPrimitives";
 import { triggerHaptic } from "../../lib/haptics";
 
@@ -33,6 +33,13 @@ export function BottomNav({
       end: false,
       Icon: TicketIcon,
       liveDot: hasActiveQueue,
+    },
+    {
+      key: "history",
+      to: `${base}/history`,
+      label: "History",
+      end: false,
+      Icon: HistoryIcon,
     },
   ];
 
