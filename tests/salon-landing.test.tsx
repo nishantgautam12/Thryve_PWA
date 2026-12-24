@@ -56,7 +56,7 @@ describe("salon landing availability", () => {
     expect(screen.getByText("This salon is inactive and cannot accept queue entries.")).toBeInTheDocument();
   });
 
-  it("shows registered, active, and available counts with each barber's status", async () => {
+  it("shows active barber counts with each barber's status", async () => {
     vi.mocked(salonApi.get).mockResolvedValue({
       salon: {
         name: "Test Salon",
@@ -64,6 +64,10 @@ describe("salon landing availability", () => {
         timezone: "Asia/Kolkata",
         operatingHours: {},
         queueIntakeEnabled: true,
+        galleryImages: [
+          "https://example.com/photo-1.jpg",
+          "https://example.com/photo-2.jpg",
+        ],
         barbers: [
           { id: "barber-1", name: "Asha", availability: "AVAILABLE" },
           { id: "barber-2", name: "Dev", availability: "OFFLINE" },
@@ -89,8 +93,8 @@ describe("salon landing availability", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("1 available barber")).toBeInTheDocument();
-    expect(screen.getByText("2 registered")).toBeInTheDocument();
+    expect(await screen.findByText("1 ready now")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Current salon status" })).toHaveTextContent("1");
     expect(screen.getByRole("region", { name: "Barber availability" })).toHaveTextContent("Asha");
     expect(screen.getByRole("region", { name: "Barber availability" })).toHaveTextContent("Available");
     expect(screen.getByRole("region", { name: "Barber availability" })).toHaveTextContent("Dev");
@@ -181,14 +185,13 @@ describe("salon landing availability", () => {
     });
     expect(screen.getByText("Harkirat")).toBeInTheDocument();
     expect(screen.getByText("RajSingh Solanki")).toBeInTheDocument();
-    expect(screen.getByText("No barbers available right now")).toBeInTheDocument();
+    expect(screen.getByText("No barber available")).toBeInTheDocument();
     expect(screen.getAllByText("Offline")).toHaveLength(2);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(screen.getByText("1 available barber")).toBeInTheDocument();
-    expect(screen.getByText("2 registered")).toBeInTheDocument();
+    expect(screen.getByText("1 ready now")).toBeInTheDocument();
     expect(screen.getAllByText("Available")).toHaveLength(1);
     expect(screen.getAllByText("Offline")).toHaveLength(1);
     expect(screen.getByText("Taking walk-ins")).toBeInTheDocument();
@@ -196,13 +199,13 @@ describe("salon landing availability", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(screen.getByText("2 available barbers")).toBeInTheDocument();
+    expect(screen.getByText("2 ready now")).toBeInTheDocument();
     expect(screen.getAllByText("Available")).toHaveLength(2);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(screen.getByText("1 available barber")).toBeInTheDocument();
+    expect(screen.getByText("1 ready now")).toBeInTheDocument();
     expect(screen.getByText("Harkirat").closest("article")).toHaveTextContent("Offline");
     expect(screen.getByText("RajSingh Solanki").closest("article")).toHaveTextContent("Available");
   });

@@ -16,6 +16,7 @@ import {
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { BottomNav } from "../../../components/layout/BottomNav";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
+import { SalonGalleryDeck } from "../../../components/salon/SalonGalleryDeck";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
 import { EASE_CALM, ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
@@ -28,10 +29,9 @@ import {
   MapPinIcon,
   MoreDotsIcon,
   PhoneIcon,
-  ScissorsIcon,
   UsersIcon,
 } from "../../../components/icons/Icons";
-import { SALON_HERO_IMAGE, getCategoryImage, getInitials } from "../../../lib/media/salonMedia";
+import { getCategoryImage, getInitials } from "../../../lib/media/salonMedia";
 import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
 import { triggerHaptic } from "../../../lib/haptics";
 
@@ -62,14 +62,17 @@ function getTodayHours(salon: Salon) {
       .format(new Date())
       .toLowerCase();
     const period = salon.operatingHours?.[weekday];
-    if (!period) return { label: "Hours not listed" };
-    if (period.closed) return { label: "Closed today" };
+    if (!period) return { configured: false, closed: false, label: "Walk-in schedule" };
+    if (period.closed) return { configured: true, closed: true, label: "Closed today" };
     return {
+      configured: true,
+      closed: false,
       label: `Today ${formatTime(period.open)} – ${formatTime(period.close)}`,
+      open: formatTime(period.open),
       close: formatTime(period.close),
     };
   } catch {
-    return { label: "Hours not available" };
+    return { configured: false, closed: false, label: "Walk-in schedule" };
   }
 }
 
@@ -140,7 +143,6 @@ export function SalonLanding() {
   const [trackedVisit, setTrackedVisit] = useState<TrackingVisit | null>(null);
   const [trackingCheckLoading, setTrackingCheckLoading] = useState(false);
   const [trackingCheckError, setTrackingCheckError] = useState("");
-  const [heroImageFailed, setHeroImageFailed] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [infoSheetOpen, setInfoSheetOpen] = useState(false);
   const [selectedBarber, setSelectedBarber] = useState<SalonBarber | null>(null);
@@ -311,13 +313,16 @@ export function SalonLanding() {
   );
   const hasServices = services.length > 0;
   const initials = getInitials(salon.name);
-  const barberAvailabilitySummary =
-    queue.availableBarbers > 0
-      ? `${queue.availableBarbers} available ${queue.availableBarbers === 1 ? "barber" : "barbers"}`
-      : "No barbers available right now";
   const activeTrackedVisit = Boolean(trackedVisit && isActiveVisitStatus(trackedVisit.status));
-  const registeredBarbers = queue.totalBarbers ?? salon.totalBarbers ?? salon.barbers.length;
   const hasOperatingHours = Object.keys(salon.operatingHours ?? {}).length > 0;
+
+  const deckImages = Array.from(
+    new Set(
+      [...(salon.galleryImages ?? []), ...(salon.coverImageUrl ? [salon.coverImageUrl] : [])].filter(
+        Boolean,
+      ),
+    ),
+  );
 
   return (
     <main className="screen landing-screen">
@@ -328,31 +333,17 @@ export function SalonLanding() {
         />
 
         <div className="page-body landing-body">
-          {/* Editorial Studio Showcase */}
-          <ScreenReveal className="studio-hero">
-            <div className={`studio-photo-frame ${heroImageFailed ? "is-fallback" : ""}`}>
-              {!heroImageFailed ? (
-                <img
-                  src={salon.coverImageUrl || SALON_HERO_IMAGE}
-                  alt={`${salon.name} interior`}
-                  className="studio-photo"
-                  onError={() => setHeroImageFailed(true)}
-                />
-              ) : (
-                <div className="studio-photo-fallback" aria-hidden="true">
-                  <span className="studio-fallback-monogram">{initials}</span>
-                </div>
-              )}
+          {/* Editorial Studio Showcase + 3D Sliding Gallery Deck */}
+          <ScreenReveal className="studio-hero-card">
+            <SalonGalleryDeck
+              images={deckImages}
+              salonName={salon.name}
+              initials={initials}
+              statusLabel={getQueueStatusLabel(queue.status)}
+              acceptingEntries={queue.acceptingEntries}
+            />
 
-              <div className="studio-photo-overlay">
-                <span className={`queue-badge ${queue.acceptingEntries ? "is-open" : "is-closed"}`}>
-                  <i aria-hidden="true" />
-                  {getQueueStatusLabel(queue.status)}
-                </span>
-              </div>
-            </div>
-
-            <div className="studio-identity">
+            <div className="studio-masthead">
               <div className="studio-identity-row">
                 {salon.logoUrl && !failedImages["logo"] ? (
                   <img
@@ -388,39 +379,55 @@ export function SalonLanding() {
                 >
                   <CalendarClockIcon size={14} />
                   <span>{today.label}</span>
-                  <span className="studio-hours-action">Hours & info</span>
+                  <span className="studio-hours-action">Hours &amp; info</span>
                 </button>
               ) : null}
             </div>
-          </ScreenReveal>
 
-          {/* Architectural 3-Column Live Pulse Strip */}
-          <ScreenReveal delay={0.05}>
-            <section className="studio-pulse-strip" aria-label="Current salon status">
+            {/* Clean 3-Metric Studio Pulse Footer inside Hero Card */}
+            <section className="studio-pulse-bar" aria-label="Current salon status">
               <div className="pulse-cell">
                 <span className="pulse-label">
-                  <UsersIcon size={13} />
+                  <UsersIcon size={12} />
                   In queue
                 </span>
                 <strong className="tabular">{queue.waitingCount}</strong>
-                <small>customers waiting</small>
+                <small>{queue.waitingCount === 1 ? "person waiting" : "waiting"}</small>
               </div>
               <div className="pulse-cell">
-                <span className="pulse-label">
-                  <ScissorsIcon size={13} />
-                  Active barbers
-                </span>
+                <span className="pulse-label">Active barbers</span>
                 <strong className="tabular">{queue.activeBarbers}</strong>
-                <small>{barberAvailabilitySummary}</small>
-                <small>{registeredBarbers} registered</small>
+                <small>
+                  {queue.availableBarbers > 0
+                    ? `${queue.availableBarbers} ready now`
+                    : "On shift"}
+                </small>
               </div>
               <div className="pulse-cell">
                 <span className="pulse-label">
-                  <ClockIcon size={13} />
+                  <ClockIcon size={12} />
                   Today
                 </span>
-                <strong>{today.close ? `Until ${today.close}` : today.label}</strong>
-                <small>{queue.acceptingEntries ? "Open now" : getQueueStatusLabel(queue.status)}</small>
+                <strong>
+                  {today.close
+                    ? `Until ${today.close}`
+                    : today.closed
+                      ? "Closed"
+                      : queue.acceptingEntries
+                        ? "Open"
+                        : queue.status === "PAUSED"
+                          ? "Paused"
+                          : "Open"}
+                </strong>
+                <small>
+                  {today.close
+                    ? queue.acceptingEntries
+                      ? "Open now"
+                      : getQueueStatusLabel(queue.status)
+                    : today.closed
+                      ? "See schedule"
+                      : "Walk-ins"}
+                </small>
               </div>
             </section>
           </ScreenReveal>
@@ -511,7 +518,7 @@ export function SalonLanding() {
 
           {/* Category Discovery Strip */}
           {categories.length > 0 ? (
-            <ScreenReveal delay={0.08} className="landing-section">
+            <ScreenReveal delay={0.06} className="landing-section">
               <div className="section-heading">
                 <h2>Explore services</h2>
                 <button
@@ -524,33 +531,38 @@ export function SalonLanding() {
                 </button>
               </div>
               <div className="category-tile-strip">
-                {categories.map((category) => (
-                  <button
-                    key={category}
-                    type="button"
-                    className="category-tile"
-                    onClick={() => {
-                      triggerHaptic(6);
-                      navigate(`/s/${salonSlug}/services?category=${encodeURIComponent(category)}`);
-                    }}
-                  >
-                    <span className="category-tile-media">
-                      {!failedImages[`cat-${category}`] ? (
-                        <img
-                          src={getCategoryImage(category)}
-                          alt=""
-                          loading="lazy"
-                          onError={() =>
-                            setFailedImages((c) => ({ ...c, [`cat-${category}`]: true }))
-                          }
-                        />
-                      ) : (
-                        <CategoryFallbackIcon category={category} size={18} />
-                      )}
-                    </span>
-                    <span className="category-tile-label">{categoryLabel(category)}</span>
-                  </button>
-                ))}
+                {categories.map((category) => {
+                  const categoryImage = services.find(
+                    (s) => s.category.trim().toLowerCase() === category.toLowerCase() && s.imageUrl,
+                  )?.imageUrl;
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      className="category-tile"
+                      onClick={() => {
+                        triggerHaptic(6);
+                        navigate(`/s/${salonSlug}/services?category=${encodeURIComponent(category)}`);
+                      }}
+                    >
+                      <span className="category-tile-media">
+                        {!failedImages[`cat-${category}`] ? (
+                          <img
+                            src={categoryImage || getCategoryImage(category)}
+                            alt=""
+                            loading="lazy"
+                            onError={() =>
+                              setFailedImages((c) => ({ ...c, [`cat-${category}`]: true }))
+                            }
+                          />
+                        ) : (
+                          <CategoryFallbackIcon category={category} size={18} />
+                        )}
+                      </span>
+                      <span className="category-tile-label">{categoryLabel(category)}</span>
+                    </button>
+                  );
+                })}
                 <button
                   type="button"
                   className="category-tile"
@@ -570,7 +582,7 @@ export function SalonLanding() {
 
           {/* Stylist Team Strip */}
           {salon.barbers.length > 0 ? (
-            <ScreenReveal delay={0.11} className="landing-section">
+            <ScreenReveal delay={0.09} className="landing-section">
               <section aria-label="Barber availability">
                 <div className="section-heading">
                   <h2>Barber availability</h2>
@@ -624,7 +636,7 @@ export function SalonLanding() {
 
           {/* Curated Service Menu Preview */}
           {services.length > 0 ? (
-            <ScreenReveal delay={0.14} className="landing-section">
+            <ScreenReveal delay={0.12} className="landing-section">
               <section aria-label="Popular salon services">
                 <div className="section-heading">
                   <h2>Popular services</h2>
@@ -685,7 +697,7 @@ export function SalonLanding() {
 
           {/* Contact Row */}
           {salon.phone || salon.contactEmail ? (
-            <ScreenReveal delay={0.17} className="landing-section">
+            <ScreenReveal delay={0.15} className="landing-section">
               <section aria-label="Salon contact">
                 <div className="section-heading">
                   <h2>Get in touch</h2>
@@ -716,7 +728,7 @@ export function SalonLanding() {
         </div>
 
         <div className="bottom-chrome-stack">
-          {/* Sticky Primary Action Dock above Bottom Tab Bar */}
+          {/* Sleek Primary Action Dock Integrated with Bottom Tab Bar */}
           <div className="floating-cta-above-nav">
             <motion.button
               className="primary-button full-width"
@@ -778,7 +790,7 @@ export function SalonLanding() {
                   </span>
                   <span className="sheet-day-hours tabular">
                     {!period
-                      ? "Not listed"
+                      ? "Not set"
                       : period.closed
                         ? "Closed"
                         : `${formatTime(period.open)} – ${formatTime(period.close)}`}

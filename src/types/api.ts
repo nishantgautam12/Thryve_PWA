@@ -14,6 +14,7 @@ export type Salon = {
   description?: string;
   logoUrl?: string;
   coverImageUrl?: string;
+  galleryImages?: string[];
   phone?: string;
   contactEmail?: string;
   address?: SalonAddress;
