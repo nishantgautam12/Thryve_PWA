@@ -293,7 +293,7 @@ export function ServicesPage() {
                           <div className="service-row-thumb">
                             {!failedImages[service.id] ? (
                               <img
-                                src={getCategoryImage(service.category)}
+                                src={service.imageUrl || getCategoryImage(service.category)}
                                 alt=""
                                 loading="lazy"
                                 onError={() =>

@@ -13,6 +13,7 @@ export type Salon = {
   timezone: string;
   description?: string;
   logoUrl?: string;
+  coverImageUrl?: string;
   phone?: string;
   contactEmail?: string;
   address?: SalonAddress;
@@ -40,6 +41,7 @@ export type SalonService = {
   estimatedDuration: number;
   category: string;
   active: boolean;
+  imageUrl?: string;
 };
 
 export type QueueAvailability = {

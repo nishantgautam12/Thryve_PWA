@@ -333,7 +333,7 @@ export function SalonLanding() {
             <div className={`studio-photo-frame ${heroImageFailed ? "is-fallback" : ""}`}>
               {!heroImageFailed ? (
                 <img
-                  src={SALON_HERO_IMAGE}
+                  src={salon.coverImageUrl || SALON_HERO_IMAGE}
                   alt={`${salon.name} interior`}
                   className="studio-photo"
                   onError={() => setHeroImageFailed(true)}
@@ -653,7 +653,7 @@ export function SalonLanding() {
                       <div className="preview-row-media">
                         {!failedImages[`svc-${service.id}`] ? (
                           <img
-                            src={getCategoryImage(service.category)}
+                            src={service.imageUrl || getCategoryImage(service.category)}
                             alt=""
                             loading="lazy"
                             onError={() =>
