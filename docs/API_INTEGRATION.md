@@ -23,4 +23,25 @@ An active-visit conflict returns HTTP 409 with code `ACTIVE_VISIT_EXISTS` and a 
 The customer app uses the session-owned My Queue endpoint as its source of truth after refresh or navigation. It may also store the tracking token per salon as a convenience for the shareable `/q/:trackingToken` route; recovery does not depend on that browser-stored token. Tracking endpoints expose only visit status, selected service names, queue position/ahead count, current backend wait estimate, salon timezone, and barber/service timing where available. They do not expose customer name or phone. Recalculate by polling every 30–60 seconds and when the page regains focus; estimates are derived from current waiting visits and barber workloads.
 
 ## Unsupported or unconfirmed
-No rating, hero image, close time, currency code, barber name assignment, or customer notification capability is exposed by the public endpoints inspected here unless the backend response/schema supplies it. The app therefore does not invent those values. Web Push/WhatsApp/SMS consent is not shown because delivery provider infrastructure was not confirmed in this workspace.
+No rating, hero image, close time, currency code, or barber name assignment is exposed by the public endpoints documented here unless the backend response/schema supplies it. The app therefore does not invent those values.
+
+## Browser push integration
+The customer PWA uses Firebase Messaging when the browser supports Push API/service workers and the public Firebase web configuration is present. The customer explicitly opts in from the details step; the browser permission prompt is requested only from that interaction. After queue join, the app obtains the current FCM token and posts it with the opaque visit tracking token. It rechecks the current token when the customer revisits My Queue, so refreshed tokens are synchronized. The existing app-shell worker imports the push and click handlers; foreground messages are displayed through the same worker. Notification tags are stable per visit to replace repeated queue updates rather than stacking them.
+
+The backend exposes `POST` and `DELETE /public/tracking/push-token` with `{ trackingToken, fcmToken, platform: "web" }`. The opaque tracking token authorizes the target visit; the backend hashes it, resolves its salon/visit, and upserts or removes that visit's device token. A unique token index prevents duplicate rows. It also includes an FCM HTTP v1 sender and removes tokens FCM reports as invalid.
+
+However, the backend sender is not connected to active delivery:
+- `NotificationService` queues `VISIT_CREATED` and `VISIT_ASSIGNED` records for opted-in customers, but `QueueService` constructs it without a delivery provider. No caller for `dispatchPending` is present.
+- `FcmService.sendLiveQueueUpdate` has no call site. The backend publishes `waiting:estimate`, `visit:assigned`, `service:started`, `service:completed`, and `visit:skipped` as live queue events, but those events are not all converted to FCM sends. In particular, no FCM send is wired for position/estimate updates, approaching turn, service start/completion, or skip.
+- The backend's current tracking `trackingPath` is an API path (`/api/v1/public/tracking/status`), not a customer page. A push sender must provide a PWA route such as `/q/<trackingToken>` (or a salon-scoped My Queue route) to satisfy notification click navigation. The worker rejects API/off-site URLs rather than opening them.
+
+Thus, PWA token registration and display are implemented, but real push delivery and guaranteed click-through to the correct visit remain blocked on backend delivery/event wiring and an app deep link. No backend files were changed.
+
+Required PWA build-time Firebase values:
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- `VITE_FIREBASE_APP_ID`
+- `VITE_FIREBASE_VAPID_KEY` (Firebase project's Web Push certificate public key)
+
+`VITE_FIREBASE_AUTH_DOMAIN` and `VITE_FIREBASE_STORAGE_BUCKET` are optional for Messaging and are included when provided. Firebase web-app configuration and the VAPID key are public client values; Firebase Admin credentials/private keys must remain backend-only. The backend's `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` must be configured server-side for FCM HTTP v1 delivery. Browser push requires HTTPS in production (localhost is accepted for development).

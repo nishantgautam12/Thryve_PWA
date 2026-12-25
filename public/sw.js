@@ -1,3 +1,5 @@
+importScripts("/firebase-messaging-sw.js");
+
 const CACHE = "thryve-app-shell-v1";
 const APP_SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/icons/icon.svg"];
 

@@ -20,6 +20,12 @@ import { ApiError } from "../../../lib/api/client";
 import { salonApi } from "../../salon/api/salon.api";
 import { queueApi } from "../../queue/api/queue.api";
 import { triggerHaptic } from "../../../lib/haptics";
+import {
+  getPushAvailability,
+  getPushAvailabilityMessage,
+  requestPushPermission,
+  savePushConsent,
+} from "../../../lib/notifications/customer-push";
 
 type FieldErrors = { name?: string; phone?: string };
 
@@ -97,6 +103,9 @@ export function DetailsPage() {
   const [existingQueueCheck, setExistingQueueCheck] = useState(false);
   const [existingQueueError, setExistingQueueError] = useState("");
   const [existingQueueRefresh, setExistingQueueRefresh] = useState(0);
+  const [pushPermissionPending, setPushPermissionPending] = useState(false);
+  const [pushConsentMessage, setPushConsentMessage] = useState("");
+  const pushAvailability = getPushAvailability();
 
   useEffect(() => {
     let active = true;
@@ -176,6 +185,13 @@ export function DetailsPage() {
       active = false;
     };
   }, [salonSlug, refresh]);
+
+  useEffect(() => {
+    if (pushAvailability !== "available" && journey.webPushConsent) {
+      journey.setWebPushConsent(false);
+      savePushConsent(salonSlug, false);
+    }
+  }, [journey, pushAvailability, salonSlug]);
 
   const selectedServices = services.filter((service) => journey.selectedIds.includes(service.id));
   const selectedTotal = selectedServices.reduce((sum, service) => sum + service.price, 0);
@@ -433,6 +449,69 @@ export function DetailsPage() {
                   </span>
                 </span>
               </label>
+
+              {pushAvailability === "available" ? (
+                <label className="whatsapp-switch-row" htmlFor="webpush-consent">
+                  <span className="whatsapp-switch-copy">
+                    <span className="whatsapp-mark" aria-hidden="true">
+                      <InfoCircleIcon size={16} />
+                    </span>
+                    <span>
+                      <strong className="whatsapp-consent-text">Get queue alerts on this device</strong>
+                      <small className="whatsapp-consent-sub">
+                        Allow notifications for this salon visit
+                      </small>
+                    </span>
+                  </span>
+                  <span className="switch-control">
+                    <input
+                      type="checkbox"
+                      className="whatsapp-switch-input"
+                      checked={journey.webPushConsent}
+                      disabled={pushPermissionPending}
+                      onChange={async (event) => {
+                        triggerHaptic(6);
+                        if (!event.target.checked) {
+                          journey.setWebPushConsent(false);
+                          savePushConsent(salonSlug, false);
+                          setPushConsentMessage("");
+                          return;
+                        }
+                        setPushPermissionPending(true);
+                        try {
+                          const result = await requestPushPermission();
+                          journey.setWebPushConsent(result.granted);
+                          savePushConsent(salonSlug, result.granted);
+                          setPushConsentMessage(
+                            result.message ?? (result.granted ? "Queue alerts are enabled on this device." : ""),
+                          );
+                        } catch (error) {
+                          journey.setWebPushConsent(false);
+                          savePushConsent(salonSlug, false);
+                          setPushConsentMessage(
+                            error instanceof Error
+                              ? error.message
+                              : "Push alerts could not be enabled. You can still follow your queue in My Queue.",
+                          );
+                        } finally {
+                          setPushPermissionPending(false);
+                        }
+                      }}
+                      id="webpush-consent"
+                    />
+                    <span className="switch-track" aria-hidden="true">
+                      <span className="switch-thumb" />
+                    </span>
+                  </span>
+                </label>
+              ) : (
+                <p className="notice-banner" role="note">
+                  {getPushAvailabilityMessage(pushAvailability)}
+                </p>
+              )}
+              {pushConsentMessage ? (
+                <p className="notice-banner" role="status">{pushConsentMessage}</p>
+              ) : null}
 
               <label className="field-group notes-field">
                 <span className="field-label">

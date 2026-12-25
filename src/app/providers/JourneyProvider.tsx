@@ -7,6 +7,7 @@ type JourneyState = {
   phone: string;
   notes: string;
   whatsappConsent: boolean;
+  webPushConsent: boolean;
   confirmation: JoinQueueResponse | null;
   joinIdempotencyKey: string;
 };
@@ -15,6 +16,7 @@ type JourneyContextValue = JourneyState & {
   setSelectedIds: (ids: string[]) => void;
   setCustomerDetails: (details: { customerName: string; phone: string; notes: string }) => void;
   setWhatsappConsent: (consent: boolean) => void;
+  setWebPushConsent: (consent: boolean) => void;
   setConfirmation: (confirmation: JoinQueueResponse) => void;
   reset: () => void;
 };
@@ -31,6 +33,7 @@ function createInitialState(): JourneyState {
     phone: "",
     notes: "",
     whatsappConsent: false,
+    webPushConsent: false,
     confirmation: null,
     joinIdempotencyKey: makeIdempotencyKey(),
   };
@@ -67,6 +70,7 @@ function restoreState(salonKey: string): JourneyState {
       phone: typeof value.phone === "string" ? value.phone : "",
       notes: typeof value.notes === "string" ? value.notes : "",
       whatsappConsent: value.whatsappConsent === true,
+      webPushConsent: value.webPushConsent === true,
       confirmation: isJoinQueueResponse(value.confirmation) ? value.confirmation : null,
       joinIdempotencyKey: typeof value.joinIdempotencyKey === "string" ? value.joinIdempotencyKey : fallback.joinIdempotencyKey,
     };
@@ -109,6 +113,10 @@ export function JourneyProvider({ children, salonKey = "" }: { children: ReactNo
     setWhatsappConsent: (whatsappConsent) => setState((current) => ({
       ...current,
       whatsappConsent,
+    })),
+    setWebPushConsent: (webPushConsent) => setState((current) => ({
+      ...current,
+      webPushConsent,
     })),
     setConfirmation: (confirmation) => setState((current) => ({
       ...current,

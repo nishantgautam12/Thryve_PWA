@@ -19,7 +19,7 @@ self.addEventListener("push", (event) => {
   const title = notification.title || data.title || "Thryve — Live Queue";
   const body = notification.body || data.body || "Your queue status has been updated.";
   const tag = notification.tag || data.tag || (data.visitId ? `thryve-queue-${data.visitId}` : "thryve-queue");
-  const deepLink = data.deepLink || payload.fcmOptions?.link || "/";
+  const deepLink = resolveCustomerLink(data.deepLink || payload.fcmOptions?.link, data);
   const isTerminal = data.type === "QUEUE_TERMINAL";
 
   event.waitUntil(
@@ -33,10 +33,35 @@ self.addEventListener("push", (event) => {
   );
 });
 
+function resolveCustomerLink(rawLink, data) {
+  const tokenLink = typeof data.trackingToken === "string" && /^[A-Za-z0-9_-]{32,256}$/.test(data.trackingToken)
+    ? `/q/${encodeURIComponent(data.trackingToken)}`
+    : null;
+  const isValidSalonSlug = typeof data.salonSlug === "string" &&
+    (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(data.salonSlug) || /^[A-Za-z0-9_-]{43}$/.test(data.salonSlug));
+  const salonLink = isValidSalonSlug
+    ? `/s/${encodeURIComponent(data.salonSlug)}/queue`
+    : null;
+  const fallback = new URL(tokenLink || salonLink || "/", self.location.origin).href;
+  if (typeof rawLink !== "string" || !rawLink) return fallback;
+
+  try {
+    const target = new URL(rawLink, self.location.origin);
+    if (target.origin !== self.location.origin) return fallback;
+    const isTrackingPage = /^\/q\/[A-Za-z0-9_-]{32,256}$/.test(target.pathname);
+    const isSalonQueuePage = /^\/s\/(?:[a-z0-9]+(?:-[a-z0-9]+)*|[A-Za-z0-9_-]{43})\/queue$/.test(target.pathname);
+    return isTrackingPage || isSalonQueuePage ? target.href : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const rawLink = event.notification.data?.deepLink || "/";
-  const targetUrl = new URL(rawLink, self.location.origin).href;
+  const targetUrl = resolveCustomerLink(
+    event.notification.data?.deepLink,
+    event.notification.data || {},
+  );
 
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
