@@ -564,6 +564,12 @@ export function TrackingPage() {
             </p>
           ) : null}
 
+          {pushSetupMessage ? (
+            <p className="notice-banner" role="status">
+              {pushSetupMessage}
+            </p>
+          ) : null}
+
           <QueueAlertsCard
             visit={visit}
             deepLink={trackingToken ? `/q/${encodeURIComponent(trackingToken)}` : salonSlug ? `/s/${salonSlug}/queue` : "/"}

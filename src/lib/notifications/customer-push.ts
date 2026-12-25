@@ -1,5 +1,5 @@
 import type { MessagePayload } from "firebase/messaging";
-import { getApp, getApps, initializeApp } from "firebase/app";
+import { getApps, initializeApp } from "firebase/app";
 import { getMessaging, getToken, isSupported, onMessage } from "firebase/messaging";
 import { queueApi } from "../../features/queue/api/queue.api";
 import { ApiError } from "../api/client";
@@ -26,23 +26,31 @@ let firebaseSupport: Promise<boolean> | undefined;
 type RegisteredToken = { fcmToken: string };
 
 function firebaseConfig(): FirebaseWebConfig | null {
-  const { VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID,
-    VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID } = import.meta.env;
+  const apiKey = import.meta.env.VITE_FIREBASE_API_KEY;
+  const authDomain = import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
+  const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID;
+  const storageBucket = import.meta.env.VITE_FIREBASE_STORAGE_BUCKET;
+  const messagingSenderId = import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID;
+  const appId = import.meta.env.VITE_FIREBASE_APP_ID;
   if (
-    !VITE_FIREBASE_API_KEY ||
-    !VITE_FIREBASE_PROJECT_ID ||
-    !VITE_FIREBASE_MESSAGING_SENDER_ID ||
-    !VITE_FIREBASE_APP_ID
+    !apiKey ||
+    !projectId ||
+    !messagingSenderId ||
+    !appId
   ) return null;
 
   return {
-    apiKey: VITE_FIREBASE_API_KEY,
-    ...(VITE_FIREBASE_AUTH_DOMAIN ? { authDomain: VITE_FIREBASE_AUTH_DOMAIN } : {}),
-    projectId: VITE_FIREBASE_PROJECT_ID,
-    ...(VITE_FIREBASE_STORAGE_BUCKET ? { storageBucket: VITE_FIREBASE_STORAGE_BUCKET } : {}),
-    messagingSenderId: VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId: VITE_FIREBASE_APP_ID,
+    apiKey,
+    ...(authDomain ? { authDomain } : {}),
+    projectId,
+    ...(storageBucket ? { storageBucket } : {}),
+    messagingSenderId,
+    appId,
   };
+}
+
+function firebaseVapidKey(): string {
+  return import.meta.env.VITE_FIREBASE_VAPID_KEY;
 }
 
 function browserSupportsPush(): boolean {
@@ -55,7 +63,7 @@ function browserSupportsPush(): boolean {
 
 export function getPushAvailability(): PushAvailability {
   if (!browserSupportsPush()) return "unsupported";
-  if (!firebaseConfig() || !import.meta.env.VITE_FIREBASE_VAPID_KEY) return "unconfigured";
+  if (!firebaseConfig() || !firebaseVapidKey()) return "unconfigured";
   if (Notification.permission === "denied") return "denied";
   return "available";
 }
@@ -80,13 +88,13 @@ function getFirebaseSupport(): Promise<boolean> {
 
 async function getMessagingClient() {
   const config = firebaseConfig();
-  if (!config || !import.meta.env.VITE_FIREBASE_VAPID_KEY) {
+  if (!config || !firebaseVapidKey()) {
     throw new Error("Firebase Web Push is not configured for this app.");
   }
   if (!(await getFirebaseSupport())) {
     throw new Error("Push notifications are not supported by this browser.");
   }
-  const app = getApps().length ? getApp() : initializeApp(config);
+  const app = getApps().find((candidate) => candidate.name === "[DEFAULT]") ?? initializeApp(config);
   return getMessaging(app);
 }
 
@@ -196,7 +204,7 @@ export async function syncPushTokenForVisit(trackingToken: string, salonSlug: st
   const messaging = await getMessagingClient();
   const serviceWorkerRegistration = await navigator.serviceWorker.register("/sw.js");
   const token = await getToken(messaging, {
-    vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY,
+    vapidKey: firebaseVapidKey(),
     serviceWorkerRegistration,
   });
   if (!token) throw new Error("Firebase did not return a browser push token.");

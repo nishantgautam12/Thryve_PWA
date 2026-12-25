@@ -55,6 +55,11 @@ function configureSupportedBrowser() {
   });
   firebaseMocks.isSupported.mockResolvedValue(true);
   firebaseMocks.getToken.mockResolvedValue("fcm-token");
+  firebaseMocks.initializeApp.mockImplementation((options) => {
+    const app = { name: "[DEFAULT]", options };
+    firebaseMocks.getApps.mockReturnValue([app]);
+    return app;
+  });
   firebaseMocks.registerPushToken.mockResolvedValue({ registered: true });
   return { showNotification };
 }
@@ -64,7 +69,9 @@ describe("customer browser push", () => {
     vi.resetModules();
     window.localStorage.clear();
     vi.stubEnv("VITE_FIREBASE_API_KEY", "public-api-key");
+    vi.stubEnv("VITE_FIREBASE_AUTH_DOMAIN", "thryve.firebaseapp.com");
     vi.stubEnv("VITE_FIREBASE_PROJECT_ID", "project-id");
+    vi.stubEnv("VITE_FIREBASE_STORAGE_BUCKET", "thryve.appspot.com");
     vi.stubEnv("VITE_FIREBASE_MESSAGING_SENDER_ID", "sender-id");
     vi.stubEnv("VITE_FIREBASE_APP_ID", "app-id");
     vi.stubEnv("VITE_FIREBASE_VAPID_KEY", "public-vapid-key");
@@ -111,6 +118,17 @@ describe("customer browser push", () => {
     expect(requestPermission).not.toHaveBeenCalled();
   });
 
+  it("treats missing Firebase build configuration as unavailable without prompting", async () => {
+    const requestPermission = setNotification("default");
+    vi.stubEnv("VITE_FIREBASE_APP_ID", "");
+    const push = await import("../src/lib/notifications/customer-push");
+
+    expect(push.getPushAvailability()).toBe("unconfigured");
+    await expect(push.requestPushPermission()).resolves.toMatchObject({ granted: false });
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(firebaseMocks.initializeApp).not.toHaveBeenCalled();
+  });
+
   it("registers a token once for the same visit and resynchronizes a refreshed token", async () => {
     configureSupportedBrowser();
     const push = await import("../src/lib/notifications/customer-push");
@@ -121,12 +139,44 @@ describe("customer browser push", () => {
     ]);
     expect(firebaseMocks.registerPushToken).toHaveBeenCalledOnce();
     expect(firebaseMocks.registerPushToken).toHaveBeenCalledWith("tracking-token", "fcm-token");
+    expect(firebaseMocks.initializeApp).toHaveBeenCalledWith({
+      apiKey: "public-api-key",
+      authDomain: "thryve.firebaseapp.com",
+      projectId: "project-id",
+      storageBucket: "thryve.appspot.com",
+      messagingSenderId: "sender-id",
+      appId: "app-id",
+    });
+    expect(firebaseMocks.getMessaging).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "[DEFAULT]" }),
+    );
+    expect(firebaseMocks.getToken).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        vapidKey: "public-vapid-key",
+        serviceWorkerRegistration: expect.anything(),
+      }),
+    );
 
     firebaseMocks.getToken.mockResolvedValue("refreshed-fcm-token");
     await push.syncPushTokenForVisit("tracking-token", "test-salon");
     expect(firebaseMocks.registerPushToken).toHaveBeenCalledTimes(2);
     expect(firebaseMocks.registerPushToken).toHaveBeenLastCalledWith("tracking-token", "refreshed-fcm-token");
     expect(firebaseMocks.removePushToken).toHaveBeenCalledWith("tracking-token", "fcm-token");
+  });
+
+  it("reuses the existing default Firebase app instead of initializing another", async () => {
+    const { showNotification } = configureSupportedBrowser();
+    const existingApp = { name: "[DEFAULT]" };
+    firebaseMocks.getApps.mockReturnValue([existingApp]);
+    firebaseMocks.getApp.mockReturnValue(existingApp);
+    const push = await import("../src/lib/notifications/customer-push");
+
+    await push.syncPushTokenForVisit("tracking-token", "test-salon");
+
+    expect(firebaseMocks.initializeApp).not.toHaveBeenCalled();
+    expect(firebaseMocks.getMessaging).toHaveBeenCalledWith(existingApp);
+    expect(showNotification).not.toHaveBeenCalled();
   });
 
   it("removes the visit registration when notification permission is revoked", async () => {
