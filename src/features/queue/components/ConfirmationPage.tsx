@@ -22,7 +22,12 @@ import type { TrackingVisit } from "../../../types/api";
 import { isActiveVisitStatus } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
 import { triggerHaptic } from "../../../lib/haptics";
-import { syncPushTokenForVisit } from "../../../lib/notifications/customer-push";
+import {
+  getPushAvailability,
+  requestPushPermission,
+  savePushConsent,
+  syncPushTokenForVisit,
+} from "../../../lib/notifications/customer-push";
 
 function getExistingVisitStatus(status: TrackingVisit["status"]) {
   return {
@@ -68,6 +73,11 @@ export function ConfirmationPage() {
   const [existingVisit, setExistingVisit] = useState<TrackingVisit | null>(null);
   const [existingVisitAttempt, setExistingVisitAttempt] = useState(0);
   const [pushSetupMessage, setPushSetupMessage] = useState("");
+  const [pushEnablePending, setPushEnablePending] = useState(false);
+  const [pushPermission, setPushPermission] = useState<NotificationPermission | "unsupported">(() => {
+    if (typeof window === "undefined" || typeof window.Notification !== "function") return "unsupported";
+    return window.Notification.permission;
+  });
   const [attempt, setAttempt] = useState(0);
   const submitted = useRef(false);
 
@@ -160,11 +170,15 @@ export function ConfirmationPage() {
   }, [confirmation, salonSlug]);
 
   useEffect(() => {
-    if (!confirmationToken || !journey.webPushConsent) return;
+    const permissionGranted =
+      typeof window !== "undefined" &&
+      typeof window.Notification === "function" &&
+      window.Notification.permission === "granted";
+    if (!confirmationToken || (!journey.webPushConsent && !permissionGranted)) return;
     let active = true;
     syncPushTokenForVisit(confirmationToken, salonSlug)
       .then(() => {
-        if (active) setPushSetupMessage("This device is registered for queue alerts.");
+        if (active) setPushSetupMessage("You're registered for live queue notifications on this device.");
       })
       .catch((caught: unknown) => {
         if (active) {
@@ -518,6 +532,40 @@ export function ConfirmationPage() {
 
             {pushSetupMessage ? (
               <p className="notice-banner" role="status">{pushSetupMessage}</p>
+            ) : getPushAvailability() === "available" && pushPermission === "default" ? (
+              <div className="queue-alerts-card" role="region" aria-label="Queue notifications">
+                <div className="queue-alerts-copy">
+                  <strong>Get your turn alert</strong>
+                  <p>Allow notifications to receive confirmation and live queue updates on this device.</p>
+                </div>
+                <div className="queue-alerts-actions">
+                  <button
+                    type="button"
+                    className="queue-alert-btn is-primary"
+                    disabled={pushEnablePending}
+                    onClick={async () => {
+                      triggerHaptic(6);
+                      setPushEnablePending(true);
+                      try {
+                        const result = await requestPushPermission();
+                        if (typeof window !== "undefined" && typeof window.Notification === "function") {
+                          setPushPermission(window.Notification.permission);
+                        }
+                        if (result.granted) {
+                          savePushConsent(salonSlug, true);
+                          journey.setWebPushConsent(true);
+                        } else if (result.message) {
+                          setPushSetupMessage(result.message);
+                        }
+                      } finally {
+                        setPushEnablePending(false);
+                      }
+                    }}
+                  >
+                    {pushEnablePending ? "Enabling…" : "Allow notifications"}
+                  </button>
+                </div>
+              </div>
             ) : null}
 
             <motion.div

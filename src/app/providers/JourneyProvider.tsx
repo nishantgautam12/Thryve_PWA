@@ -26,14 +26,29 @@ function makeIdempotencyKey() {
   return `thryve-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function createInitialState(): JourneyState {
+function getDefaultWebPushConsent(salonKey: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (typeof window.Notification === "function" && window.Notification.permission === "granted") {
+      return true;
+    }
+    if (salonKey && window.localStorage.getItem(`thryve:push-consent:${encodeURIComponent(salonKey)}`) === "true") {
+      return true;
+    }
+  } catch {
+    // Ignore restricted storage errors.
+  }
+  return false;
+}
+
+function createInitialState(salonKey = ""): JourneyState {
   return {
     selectedIds: [],
     customerName: "",
     phone: "",
     notes: "",
     whatsappConsent: false,
-    webPushConsent: false,
+    webPushConsent: getDefaultWebPushConsent(salonKey),
     confirmation: null,
     joinIdempotencyKey: makeIdempotencyKey(),
   };
@@ -53,7 +68,7 @@ function storageKey(salonKey: string) {
 }
 
 function restoreState(salonKey: string): JourneyState {
-  const fallback = createInitialState();
+  const fallback = createInitialState(salonKey);
   if (!salonKey || typeof window === "undefined") return fallback;
 
   try {
@@ -70,7 +85,7 @@ function restoreState(salonKey: string): JourneyState {
       phone: typeof value.phone === "string" ? value.phone : "",
       notes: typeof value.notes === "string" ? value.notes : "",
       whatsappConsent: value.whatsappConsent === true,
-      webPushConsent: value.webPushConsent === true,
+      webPushConsent: value.webPushConsent === true || getDefaultWebPushConsent(salonKey),
       confirmation: isJoinQueueResponse(value.confirmation) ? value.confirmation : null,
       joinIdempotencyKey: typeof value.joinIdempotencyKey === "string" ? value.joinIdempotencyKey : fallback.joinIdempotencyKey,
     };
@@ -127,8 +142,8 @@ export function JourneyProvider({ children, salonKey = "" }: { children: ReactNo
       confirmation,
       joinIdempotencyKey: makeIdempotencyKey(),
     })),
-    reset: () => setState(createInitialState()),
-  }), [state]);
+    reset: () => setState(createInitialState(salonKey)),
+  }), [salonKey, state]);
   return <JourneyContext.Provider value={value}>{children}</JourneyContext.Provider>;
 }
 

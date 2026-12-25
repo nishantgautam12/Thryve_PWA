@@ -134,7 +134,7 @@ export const queueApi = {
       body: JSON.stringify({ token }),
     }),
   registerPushToken: (trackingToken: string, fcmToken: string) =>
-    apiRequest<{ registered: boolean }>("/public/tracking/push-token", {
+    apiRequest<{ registered: boolean; confirmationSent?: boolean }>("/public/tracking/push-token", {
       method: "POST",
       body: JSON.stringify({ trackingToken, fcmToken, platform: "web" }),
     }),
