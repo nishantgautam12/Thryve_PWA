@@ -433,8 +433,10 @@ export function TrackingPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.34, ease: EASE_CALM }}
             >
-              <span className="tracking-token-label">Queue token</span>
-              <h1 className="tabular">#T-{String(visit.tokenNumber).padStart(3, "0")}</h1>
+              <span className="tracking-token-label">Current position</span>
+              <h1 className="tabular">
+                {visit.queuePosition !== null ? `#${visit.queuePosition}` : statusLabel}
+              </h1>
               <p className="tracking-guidance">{getStatusGuidance(visit.status)}</p>
             </motion.div>
 
@@ -443,26 +445,20 @@ export function TrackingPage() {
               <div className="tracking-metric-cell">
                 <span className="tracking-metric-label">
                   <UsersIcon size={14} />
-                  Current position
+                  Customers ahead
                 </span>
                 <AnimatePresence mode="popLayout">
                   <motion.strong
                     className="tabular"
-                    key={visit.queuePosition ?? "unavailable"}
+                    key={visit.customersAhead ?? "unavailable"}
                     initial={{ y: 8, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     exit={{ y: -8, opacity: 0 }}
                     transition={{ duration: 0.22, ease: EASE_CALM }}
                   >
-                    {visit.queuePosition ?? "—"}
+                    {visit.customersAhead ?? "—"}
                   </motion.strong>
                 </AnimatePresence>
-                {visit.customersAhead !== null ? (
-                  <small className="tabular">
-                    {visit.customersAhead}{" "}
-                    {visit.customersAhead === 1 ? "customer" : "customers"} ahead
-                  </small>
-                ) : null}
               </div>
 
               <div className="tracking-metric-cell">
@@ -710,8 +706,10 @@ export function TrackingPage() {
         >
           <div className="sheet-visit-details">
             <div className="sheet-visit-row">
-              <span>Token</span>
-              <strong className="tabular">#T-{String(visit.tokenNumber).padStart(3, "0")}</strong>
+              <span>Position</span>
+              <strong className="tabular">
+                {visit.queuePosition !== null ? `#${visit.queuePosition}` : statusLabel}
+              </strong>
             </div>
             <div className="sheet-visit-row">
               <span>Status</span>

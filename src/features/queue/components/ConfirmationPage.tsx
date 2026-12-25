@@ -283,22 +283,16 @@ export function ConfirmationPage() {
                   </div>
 
                   <div className="existing-visit-token">
-                    <span>Queue token</span>
+                    <span>Current position</span>
                     <strong className="tabular">
-                      #T-{String(existingVisit.tokenNumber).padStart(3, "0")}
+                      {existingVisit.queuePosition !== null ? `#${existingVisit.queuePosition}` : getExistingVisitStatus(existingVisit.status)}
                     </strong>
                   </div>
 
                   <div className="existing-visit-metrics">
                     <div className="existing-metric-cell">
-                      <span>Position</span>
-                      <strong className="tabular">{existingVisit.queuePosition ?? "Unavailable"}</strong>
-                      {existingVisit.customersAhead !== null ? (
-                        <small className="tabular">
-                          {existingVisit.customersAhead}{" "}
-                          {existingVisit.customersAhead === 1 ? "customer" : "customers"} ahead
-                        </small>
-                      ) : null}
+                      <span>Customers ahead</span>
+                      <strong className="tabular">{existingVisit.customersAhead ?? "—"}</strong>
                     </div>
                     <div className="existing-metric-cell">
                       <span>Estimated wait</span>
@@ -469,9 +463,13 @@ export function ConfirmationPage() {
               />
 
               <div className="ticket-pass-head">
-                <span className="ticket-pass-kicker">Queue Token</span>
+                <span className="ticket-pass-kicker">Current Position</span>
                 <strong className="tabular">
-                  #T-{String(confirmation.visit.tokenNumber).padStart(3, "0")}
+                  {trackingError || trackingLoading
+                    ? "…"
+                    : tracking?.queuePosition !== null && tracking?.queuePosition !== undefined
+                      ? `#${tracking.queuePosition}`
+                      : positionLabel}
                 </strong>
               </div>
 
@@ -485,10 +483,14 @@ export function ConfirmationPage() {
                 <div className="ticket-stat">
                   <span className="ticket-stat-label">
                     <UsersIcon size={14} />
-                    Position
+                    Customers ahead
                   </span>
                   <strong className="tabular">
-                    {trackingError || trackingLoading ? "Updating…" : positionLabel}
+                    {trackingError || trackingLoading
+                      ? "Updating…"
+                      : tracking?.customersAhead !== null && tracking?.customersAhead !== undefined
+                        ? tracking.customersAhead
+                        : "—"}
                   </strong>
                 </div>
                 <div className="ticket-stat">

@@ -344,7 +344,7 @@ export function SalonLanding() {
       <div className="phone-shell landing-shell has-bottom-nav has-floating-cta">
         <AppHeader
           salonSlug={salonSlug}
-          queueTokenNumber={activeTrackedVisit && trackedVisit ? trackedVisit.tokenNumber : undefined}
+          queuePosition={activeTrackedVisit && trackedVisit ? trackedVisit.queuePosition : undefined}
         />
 
         <div className="page-body landing-body">
@@ -552,15 +552,22 @@ export function SalonLanding() {
               <div className="pass-callout-bottom">
                 <div>
                   <p className="pass-callout-token tabular">
-                    Token #T-{String(trackedVisit.tokenNumber).padStart(3, "0")}
+                    {trackedVisit.queuePosition !== null
+                      ? `Position #${trackedVisit.queuePosition}`
+                      : trackedVisit.status === "ASSIGNED"
+                        ? "You're called"
+                        : trackedVisit.status === "IN_PROGRESS"
+                          ? "In service"
+                          : trackedVisit.status === "COMPLETED"
+                            ? "Completed"
+                            : trackedVisit.status === "SKIPPED"
+                              ? "No show"
+                              : "In queue"}
                   </p>
                   <p className="pass-callout-meta tabular">
-                    {trackedVisit.queuePosition !== null
-                      ? `Position ${trackedVisit.queuePosition}`
-                      : "Position unavailable"}
                     {trackedVisit.customersAhead !== null
-                      ? ` · ${trackedVisit.customersAhead} ahead`
-                      : ""}
+                      ? `${trackedVisit.customersAhead} ahead`
+                      : "Live status"}
                     {trackedVisit.waitEstimateAvailable
                       ? ` · ${
                           trackedVisit.estimatedWait.minMinutes ===

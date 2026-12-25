@@ -123,8 +123,7 @@ export function ServiceCompletedModal({
               <span className="completed-kicker">Service Finished</span>
               <h2 id="service-done-title">You&apos;re all done!</h2>
               <p>
-                {receipt.salonName ? `${receipt.salonName} · ` : ""}
-                Token #T-{String(receipt.tokenNumber).padStart(3, "0")}
+                {receipt.salonName ?? "Thryve"}
                 {receipt.completedAt ? ` · ${formatDateTime(receipt.completedAt)}` : ""}
               </p>
             </div>

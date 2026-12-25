@@ -6,12 +6,14 @@ export function AppHeader({
   salonSlug,
   title,
   queueTokenNumber,
+  queuePosition,
   variant = "default",
 }: {
   backTo?: string;
   salonSlug?: string;
   title?: string;
   queueTokenNumber?: number;
+  queuePosition?: number | null;
   variant?: "default" | "overlay";
 }) {
   const navigate = useNavigate();
@@ -42,15 +44,15 @@ export function AppHeader({
 
         {salonSlug ? (
           <button
-            className={`header-queue-link ${queueTokenNumber !== undefined ? "has-token" : ""}`}
+            className={`header-queue-link ${queuePosition !== null && queuePosition !== undefined ? "has-token" : queueTokenNumber !== undefined ? "has-token" : ""}`}
             type="button"
             onClick={() => navigate(`/s/${encodeURIComponent(salonSlug)}/queue`)}
           >
             <TicketIcon size={14} />
             <span>
-              {queueTokenNumber === undefined
-                ? "My Queue"
-                : `My Queue · #T-${String(queueTokenNumber).padStart(3, "0")}`}
+              {queuePosition !== null && queuePosition !== undefined
+                ? `My Queue · #${queuePosition}`
+                : "My Queue"}
             </span>
           </button>
         ) : null}

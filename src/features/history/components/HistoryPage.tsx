@@ -194,9 +194,8 @@ export function HistoryPage() {
 
                       <div className="history-card-bottom">
                         <span className="history-meta">
-                          #T-{String(item.tokenNumber).padStart(3, "0")}
-                          {item.assignedBarber?.name ? ` · ${item.assignedBarber.name}` : ""}
-                          {` · ${formatDate(item.completedAt || item.skippedAt || item.joinedAt)}`}
+                          {item.assignedBarber?.name ? `${item.assignedBarber.name} · ` : ""}
+                          {formatDate(item.completedAt || item.skippedAt || item.joinedAt)}
                         </span>
                         {item.status === "COMPLETED" ? (
                           <span className={`history-review-chip ${item.review ? "is-rated" : ""}`}>
