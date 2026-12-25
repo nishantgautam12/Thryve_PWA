@@ -66,7 +66,7 @@ function logPush(level: "info" | "warn" | "error", step: string, details: Record
   console[level](`[thryve:push] ${step}`, details);
 }
 
-function getMissingFirebaseKeys(): string[] {
+export function getMissingFirebaseKeys(): string[] {
   const missing: string[] = [];
   if (!import.meta.env.VITE_FIREBASE_API_KEY) missing.push("FIREBASE_API_KEY");
   if (!import.meta.env.VITE_FIREBASE_PROJECT_ID) missing.push("FIREBASE_PROJECT_ID");

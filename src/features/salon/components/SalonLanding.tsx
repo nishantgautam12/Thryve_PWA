@@ -35,7 +35,9 @@ import { getCategoryImage, getInitials } from "../../../lib/media/salonMedia";
 import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
 import { triggerHaptic } from "../../../lib/haptics";
 import {
+  getMissingFirebaseKeys,
   getPushAvailability,
+  getPushAvailabilityMessage,
   requestPushPermission,
   savePushConsent,
 } from "../../../lib/notifications/customer-push";
@@ -158,7 +160,8 @@ export function SalonLanding() {
     if (typeof window === "undefined" || typeof window.Notification !== "function") return "unsupported";
     return window.Notification.permission;
   });
-  const pushAvailable = getPushAvailability() === "available";
+  const pushAvailability = getPushAvailability();
+  const pushAvailable = pushAvailability === "available";
 
   useEffect(() => {
     let active = true;
@@ -501,6 +504,16 @@ export function SalonLanding() {
 
           {pushPromptMessage ? (
             <p className="notice-banner" role="status">{pushPromptMessage}</p>
+          ) : null}
+
+          {!pushAvailable && !pushPromptDismissed ? (
+            <p className="notice-banner is-warn" role="status">
+              <span>
+                {pushAvailability === "unconfigured"
+                  ? `Notifications aren't active on this build (missing: ${getMissingFirebaseKeys().join(", ")}).`
+                  : getPushAvailabilityMessage(pushAvailability)}
+              </span>
+            </p>
           ) : null}
 
           {/* Active or Recent Queue Pass Callout */}
