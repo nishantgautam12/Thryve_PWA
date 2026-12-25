@@ -479,13 +479,32 @@ export function SalonLanding() {
           ) : null}
 
           {!pushAvailable && pushPermission !== "default" ? (
-            <p className="notice-banner is-warn" role="status">
-              <span>
-                {pushAvailability === "unconfigured"
-                  ? `Notifications aren't active on this build (missing: ${getMissingFirebaseKeys().join(", ")}).`
-                  : getPushAvailabilityMessage(pushAvailability)}
-              </span>
-            </p>
+            (() => {
+              const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+              const isIos = /iPad|iPhone|iPod/i.test(ua);
+              const isStandalone =
+                typeof window !== "undefined" &&
+                (window.matchMedia?.("(display-mode: standalone)").matches ||
+                  (window.navigator as unknown as { standalone?: boolean }).standalone === true);
+              if (pushAvailability === "unsupported" && isIos && !isStandalone) {
+                return (
+                  <p className="notice-banner" role="status">
+                    <span>
+                      On iPhone, tap <strong>Share</strong> → <strong>Add to Home Screen</strong> to enable live queue notifications. You can still join and track your queue right here.
+                    </span>
+                  </p>
+                );
+              }
+              return (
+                <p className="notice-banner is-warn" role="status">
+                  <span>
+                    {pushAvailability === "unconfigured"
+                      ? `Notifications aren't active on this build (missing: ${getMissingFirebaseKeys().join(", ")}).`
+                      : getPushAvailabilityMessage(pushAvailability)}
+                  </span>
+                </p>
+              );
+            })()
           ) : null}
 
           {/* Active or Recent Queue Pass Callout */}
