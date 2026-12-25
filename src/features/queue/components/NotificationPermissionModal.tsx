@@ -44,7 +44,7 @@ export function NotificationPermissionModal({
       }
 
       // Even if FCM keys aren't detected yet, still request native browser permission on user gesture.
-      if (typeof window !== "undefined" && typeof window.Notification === "function") {
+      if (typeof window !== "undefined" && "Notification" in window) {
         const nativeResult = await window.Notification.requestPermission();
         if (nativeResult === "granted") {
           savePushConsent(salonSlug, true);

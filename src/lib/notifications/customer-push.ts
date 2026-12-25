@@ -56,7 +56,7 @@ function firebaseVapidKey(): string {
 function browserSupportsPush(): boolean {
   return typeof window !== "undefined" &&
     typeof navigator !== "undefined" &&
-    typeof window.Notification === "function" &&
+    "Notification" in window &&
     "serviceWorker" in navigator &&
     "PushManager" in window;
 }

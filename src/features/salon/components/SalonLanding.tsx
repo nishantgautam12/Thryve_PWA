@@ -161,8 +161,9 @@ export function SalonLanding() {
     }
   });
   const [pushPromptMessage, setPushPromptMessage] = useState("");
+  const hasNotificationApi = typeof window !== "undefined" && "Notification" in window;
   const [pushPermission, setPushPermission] = useState<NotificationPermission | "unsupported">(() => {
-    if (typeof window === "undefined" || typeof window.Notification !== "function") return "unsupported";
+    if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
     return window.Notification.permission;
   });
   const pushAvailability = getPushAvailability();
@@ -170,8 +171,7 @@ export function SalonLanding() {
   const showNotifModal =
     !loading &&
     !error &&
-    typeof window !== "undefined" &&
-    typeof window.Notification === "function" &&
+    hasNotificationApi &&
     pushPermission === "default" &&
     !pushPromptDismissed;
 
@@ -474,6 +474,32 @@ export function SalonLanding() {
             </p>
           ) : null}
 
+          {hasNotificationApi && pushPermission === "default" && pushPromptDismissed ? (
+            <div className="queue-alerts-card" role="region" aria-label="Queue notifications">
+              <div className="queue-alerts-copy">
+                <strong>Turn on live queue alerts</strong>
+                <p>Get notified as soon as your turn approaches.</p>
+              </div>
+              <div className="queue-alerts-actions">
+                <button
+                  type="button"
+                  className="queue-alert-btn is-primary"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setPushPromptDismissed(false);
+                    try {
+                      window.sessionStorage.removeItem(`thryve:notif-prompt-dismissed:${salonSlug}`);
+                    } catch {
+                      // ignore storage restrictions
+                    }
+                  }}
+                >
+                  Allow notifications
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           {pushPromptMessage ? (
             <p className="notice-banner" role="status">{pushPromptMessage}</p>
           ) : null}
@@ -490,7 +516,7 @@ export function SalonLanding() {
                 return (
                   <p className="notice-banner" role="status">
                     <span>
-                      On iPhone, tap <strong>Share</strong> → <strong>Add to Home Screen</strong> to enable live queue notifications. You can still join and track your queue right here.
+                      On iPhone (Safari &amp; Chrome), tap <strong>Share</strong> → <strong>Add to Home Screen</strong> to enable live queue notifications. You can still join and track your queue right here.
                     </span>
                   </p>
                 );
@@ -946,7 +972,7 @@ export function SalonLanding() {
           salonName={salon.name}
           onClose={dismissNotifModal}
           onResult={(granted, message) => {
-            if (typeof window !== "undefined" && typeof window.Notification === "function") {
+            if (typeof window !== "undefined" && "Notification" in window) {
               setPushPermission(window.Notification.permission);
             }
             savePushConsent(salonSlug, granted);
