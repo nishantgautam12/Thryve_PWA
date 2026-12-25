@@ -22,6 +22,7 @@ import type { TrackingVisit } from "../../../types/api";
 import { isActiveVisitStatus } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
 import { triggerHaptic } from "../../../lib/haptics";
+import { syncPushTokenForVisit } from "../../../lib/notifications/customer-push";
 
 function getExistingVisitStatus(status: TrackingVisit["status"]) {
   return {
@@ -65,6 +66,7 @@ export function ConfirmationPage() {
   const [existingVisitLoading, setExistingVisitLoading] = useState(false);
   const [existingVisitError, setExistingVisitError] = useState("");
   const [existingVisit, setExistingVisit] = useState<TrackingVisit | null>(null);
+  const [pushSetupMessage, setPushSetupMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
   const submitted = useRef(false);
 
@@ -91,7 +93,11 @@ export function ConfirmationPage() {
           phone: journey.phone,
           notes: journey.notes || undefined,
           serviceIds: journey.selectedIds,
-          notificationConsent: { webPush: false, whatsapp: journey.whatsappConsent, sms: false },
+          notificationConsent: {
+            webPush: journey.webPushConsent,
+            whatsapp: journey.whatsappConsent,
+            sms: false,
+          },
         },
         journey.joinIdempotencyKey,
       )
@@ -142,6 +148,7 @@ export function ConfirmationPage() {
   }, [error, salonSlug, navigate]);
 
   const confirmation = journey.confirmation;
+  const confirmationToken = confirmation?.trackingToken;
   useEffect(() => {
     if (!confirmation) return;
     setTrackingSaveWarning(
@@ -150,6 +157,27 @@ export function ConfirmationPage() {
         : "This browser could not save your tracking link. Keep or share the link below to reopen My Queue.",
     );
   }, [confirmation, salonSlug]);
+
+  useEffect(() => {
+    if (!confirmationToken || !journey.webPushConsent) return;
+    let active = true;
+    syncPushTokenForVisit(confirmationToken, salonSlug)
+      .then(() => {
+        if (active) setPushSetupMessage("This device is registered for queue alerts.");
+      })
+      .catch((caught: unknown) => {
+        if (active) {
+          setPushSetupMessage(
+            caught instanceof Error
+              ? `Push alerts could not be registered: ${caught.message}`
+              : "Push alerts could not be registered. You can still follow your queue in My Queue.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [confirmationToken, journey.webPushConsent, salonSlug]);
 
   useEffect(() => {
     if (!confirmation) return;
@@ -475,6 +503,10 @@ export function ConfirmationPage() {
               <p className="notice-banner" role="status">
                 {trackingSaveWarning}
               </p>
+            ) : null}
+
+            {pushSetupMessage ? (
+              <p className="notice-banner" role="status">{pushSetupMessage}</p>
             ) : null}
 
             <motion.div

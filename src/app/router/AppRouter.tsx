@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { BrowserRouter, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { MotionConfig } from "framer-motion";
 import { JourneyProvider } from "../providers/JourneyProvider";
@@ -8,6 +9,27 @@ import { ConfirmationPage } from "../../features/queue/components/ConfirmationPa
 import { TrackingPage } from "../../features/queue/components/TrackingPage";
 import { HistoryPage } from "../../features/history/components/HistoryPage";
 import { FeedbackState } from "../../components/feedback/FeedbackState";
+import { listenForForegroundPush } from "../../lib/notifications/customer-push";
+
+function ForegroundPushListener() {
+  useEffect(() => {
+    let active = true;
+    let stopListening: () => void = () => {};
+    listenForForegroundPush()
+      .then((stop) => {
+        if (active) stopListening = stop;
+        else stop();
+      })
+      .catch((error: unknown) => {
+        console.error("Unable to initialize foreground queue notifications.", error);
+      });
+    return () => {
+      active = false;
+      stopListening();
+    };
+  }, []);
+  return null;
+}
 
 export function SalonJourneyLayout() {
   const { salonSlug = "" } = useParams();
@@ -22,6 +44,7 @@ export function AppRouter() {
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
+        <ForegroundPushListener />
         <Routes>
           <Route
             path="/"

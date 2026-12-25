@@ -29,6 +29,7 @@ import { getTrackingToken, saveTrackingToken } from "../api/tracking-reference";
 import { getInitials } from "../../../lib/media/salonMedia";
 import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
 import { triggerHaptic } from "../../../lib/haptics";
+import { hasPushConsent, syncPushTokenForVisit } from "../../../lib/notifications/customer-push";
 
 function formatTime(value: string, timeZone?: string) {
   const date = new Date(value);
@@ -95,6 +96,7 @@ export function TrackingPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [trackingSaveWarning, setTrackingSaveWarning] = useState("");
+  const [pushSetupMessage, setPushSetupMessage] = useState("");
   const [queueNotFound, setQueueNotFound] = useState(false);
   const [shareMessage, setShareMessage] = useState("");
   const [barberSheetOpen, setBarberSheetOpen] = useState(false);
@@ -156,6 +158,54 @@ export function TrackingPage() {
       active = false;
     };
   }, [trackingToken, salonSlug, isMyQueueRoute, refresh, dismissedCompletedId]);
+
+  const pushVisitId = visit?.visitId;
+  const pushVisitStatus = visit?.status;
+  const pushVisitSalonSlug = visit?.salon?.slug;
+  useEffect(() => {
+    if (!pushVisitStatus || !isActiveVisitStatus(pushVisitStatus)) return;
+    const visitSalonSlug = pushVisitSalonSlug || salonSlug;
+    if (!visitSalonSlug || !(journey?.webPushConsent || hasPushConsent(visitSalonSlug))) return;
+    const token = trackingToken || getTrackingToken(visitSalonSlug);
+    if (!token) return;
+
+    let active = true;
+    const syncToken = () => {
+      syncPushTokenForVisit(token, visitSalonSlug)
+        .then(() => {
+          if (active) setPushSetupMessage("This device is registered for queue alerts.");
+        })
+        .catch((caught: unknown) => {
+          if (active) {
+            setPushSetupMessage(
+              caught instanceof Error
+                ? `Push alerts could not be registered: ${caught.message}`
+                : "Push alerts could not be registered. You can still follow your queue in My Queue.",
+            );
+          }
+        });
+    };
+    syncToken();
+    const interval = window.setInterval(syncToken, 30 * 60_000);
+    const syncWhenVisible = () => {
+      if (document.visibilityState === "visible") syncToken();
+    };
+    window.addEventListener("focus", syncToken);
+    document.addEventListener("visibilitychange", syncWhenVisible);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", syncToken);
+      document.removeEventListener("visibilitychange", syncWhenVisible);
+    };
+  }, [
+    pushVisitId,
+    pushVisitStatus,
+    pushVisitSalonSlug,
+    salonSlug,
+    trackingToken,
+    journey?.webPushConsent,
+  ]);
 
   useEffect(() => {
     const socketTrackingToken =
@@ -511,6 +561,10 @@ export function TrackingPage() {
             <p className="notice-banner" role="status">
               {trackingSaveWarning}
             </p>
+          ) : null}
+
+          {pushSetupMessage ? (
+            <p className="notice-banner" role="status">{pushSetupMessage}</p>
           ) : null}
 
           {/* Interactive Assigned Barber Card */}
