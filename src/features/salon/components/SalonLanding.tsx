@@ -312,7 +312,6 @@ export function SalonLanding() {
     new Set(services.map((service) => service.category.trim()).filter(Boolean)),
   );
   const hasServices = services.length > 0;
-  const initials = getInitials(salon.name);
   const activeTrackedVisit = Boolean(trackedVisit && isActiveVisitStatus(trackedVisit.status));
   const hasOperatingHours = Object.keys(salon.operatingHours ?? {}).length > 0;
 
@@ -338,7 +337,6 @@ export function SalonLanding() {
             <SalonGalleryDeck
               images={deckImages}
               salonName={salon.name}
-              initials={initials}
               statusLabel={getQueueStatusLabel(queue.status)}
               acceptingEntries={queue.acceptingEntries}
             />
@@ -352,11 +350,7 @@ export function SalonLanding() {
                     alt={`${salon.name} logo`}
                     onError={() => setFailedImages((c) => ({ ...c, logo: true }))}
                   />
-                ) : (
-                  <span className="studio-logo studio-logo-initials" aria-hidden="true">
-                    {initials}
-                  </span>
-                )}
+                ) : null}
 
                 <div className="studio-title-block">
                   <h1>{salon.name}</h1>

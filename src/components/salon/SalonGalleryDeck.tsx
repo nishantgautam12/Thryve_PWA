@@ -7,13 +7,11 @@ import { triggerHaptic } from "../../lib/haptics";
 export function SalonGalleryDeck({
   images,
   salonName,
-  initials,
   statusLabel,
   acceptingEntries,
 }: {
   images: string[];
   salonName: string;
-  initials: string;
   statusLabel: string;
   acceptingEntries: boolean;
 }) {
@@ -47,23 +45,7 @@ export function SalonGalleryDeck({
   }
 
   if (total === 0) {
-    return (
-      <div className="deck-stage is-single">
-        <div className="deck-card is-monogram">
-          <div className="studio-photo-fallback" aria-hidden="true">
-            <div className="studio-fallback-pattern" />
-            <span className="studio-fallback-monogram">{initials}</span>
-            <span className="studio-fallback-caption">{salonName}</span>
-          </div>
-          <div className="studio-photo-overlay">
-            <span className={`queue-badge ${acceptingEntries ? "is-open" : "is-closed"}`}>
-              <i aria-hidden="true" />
-              {statusLabel}
-            </span>
-          </div>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   if (total === 1) {

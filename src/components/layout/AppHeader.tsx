@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { ArrowLeftIcon, ThryveLogoMark, TicketIcon } from "../icons/Icons";
+import { ArrowLeftIcon, ThryveWordmark, TicketIcon } from "../icons/Icons";
 
 export function AppHeader({
   backTo,
@@ -34,11 +34,8 @@ export function AppHeader({
           {title && backTo ? (
             <span className="header-context-title">{title}</span>
           ) : (
-            <div className="brand-lockup" aria-label="Thryve">
-              <span className="brand-mark">
-                <ThryveLogoMark size={18} />
-              </span>
-              <span className="brand-name">Thryve</span>
+            <div className="brand-lockup">
+              <ThryveWordmark />
             </div>
           )}
         </div>

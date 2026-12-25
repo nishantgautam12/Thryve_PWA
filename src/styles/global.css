@@ -401,35 +401,20 @@ button:disabled {
 .brand-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
 }
 
-.brand-mark {
-  width: 30px;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9px;
-  background: var(--accent-primary);
-  color: var(--accent-primary-text);
+.thryve-wordmark {
+  display: block;
+  width: 132px;
+  height: 44px;
+  object-fit: cover;
+  object-position: center 55%;
+  mix-blend-mode: multiply;
 }
 
-.app-header--overlay .brand-mark {
-  background: rgba(255, 255, 255, 0.14);
-  color: var(--ink-on-dark);
-}
-
-.brand-name {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--ink-primary);
-}
-
-.app-header--overlay .brand-name {
-  color: var(--ink-on-dark);
+.app-header--overlay .thryve-wordmark {
+  filter: invert(1);
+  mix-blend-mode: screen;
 }
 
 .header-queue-link {
@@ -977,43 +962,6 @@ button:disabled {
   display: block;
 }
 
-.studio-photo-fallback {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: radial-gradient(circle at 22% 18%, #284b3e 0%, #16231e 78%);
-}
-
-.studio-fallback-pattern {
-  position: absolute;
-  inset: 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(154, 184, 173, 0.16);
-  pointer-events: none;
-}
-
-.studio-fallback-monogram {
-  font-family: var(--font-display);
-  font-size: 46px;
-  font-weight: 500;
-  line-height: 1;
-  color: var(--accent-sage-silver);
-  letter-spacing: -0.02em;
-}
-
-.studio-fallback-caption {
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgba(244, 245, 242, 0.6);
-}
-
 .studio-photo-overlay {
   position: absolute;
   top: 10px;
@@ -1138,29 +1086,15 @@ button:disabled {
 .studio-identity-row {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 16px;
 }
 
 .studio-logo {
-  width: 46px;
-  height: 46px;
-  border-radius: 13px;
-  object-fit: cover;
+  width: min(52vw, 220px);
+  height: 66px;
+  border-radius: 0;
+  object-fit: contain;
   flex-shrink: 0;
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-canvas);
-}
-
-.studio-logo-initials {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 500;
-  color: var(--accent-primary);
-  background: var(--accent-primary-soft);
-  border-color: rgba(29, 59, 50, 0.14);
 }
 
 .studio-title-block {
@@ -3267,14 +3201,7 @@ button:disabled {
 .feedback-mark {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   margin-bottom: 18px;
-}
-
-.feedback-brand {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 500;
 }
 
 .feedback-icon {

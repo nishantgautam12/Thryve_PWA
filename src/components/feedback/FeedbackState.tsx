@@ -1,4 +1,4 @@
-import { AlertCircleIcon, RefreshIcon, ThryveLogoMark } from "../icons/Icons";
+import { AlertCircleIcon, RefreshIcon, ThryveWordmark } from "../icons/Icons";
 
 export function FeedbackState({
   title,
@@ -13,10 +13,7 @@ export function FeedbackState({
     <main className="feedback-page">
       <div className="feedback-card">
         <div className="feedback-mark" aria-hidden="true">
-          <span className="brand-mark">
-            <ThryveLogoMark size={18} />
-          </span>
-          <span className="feedback-brand">Thryve</span>
+          <ThryveWordmark />
         </div>
         <div className="feedback-icon" aria-hidden="true">
           <AlertCircleIcon size={22} />

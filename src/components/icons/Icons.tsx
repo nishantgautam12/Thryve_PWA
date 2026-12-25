@@ -21,14 +21,12 @@ function IconBase({ size = 18, children, ...props }: IconProps) {
   );
 }
 
-export function ThryveLogoMark({ size = 20 }: { size?: number }) {
+export function ThryveWordmark() {
   return (
     <img
       src="/thryve-logo.png"
       alt="Thryve"
-      width={size}
-      height={size}
-      style={{ width: size, height: size, objectFit: "contain", borderRadius: 4, background: "#ffffff", display: "block" }}
+      className="thryve-wordmark"
     />
   );
 }
