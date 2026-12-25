@@ -61,10 +61,40 @@ function browserSupportsPush(): boolean {
     "PushManager" in window;
 }
 
+function logPush(level: "info" | "warn" | "error", step: string, details: Record<string, unknown> = {}) {
+  if (typeof console === "undefined") return;
+  console[level](`[thryve:push] ${step}`, details);
+}
+
+function getMissingFirebaseKeys(): string[] {
+  const missing: string[] = [];
+  if (!import.meta.env.VITE_FIREBASE_API_KEY) missing.push("FIREBASE_API_KEY");
+  if (!import.meta.env.VITE_FIREBASE_PROJECT_ID) missing.push("FIREBASE_PROJECT_ID");
+  if (!import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID) missing.push("FIREBASE_MESSAGING_SENDER_ID");
+  if (!import.meta.env.VITE_FIREBASE_APP_ID) missing.push("FIREBASE_APP_ID");
+  if (!import.meta.env.VITE_FIREBASE_VAPID_KEY) missing.push("FIREBASE_VAPID_KEY");
+  return missing;
+}
+
 export function getPushAvailability(): PushAvailability {
-  if (!browserSupportsPush()) return "unsupported";
-  if (!firebaseConfig() || !firebaseVapidKey()) return "unconfigured";
-  if (Notification.permission === "denied") return "denied";
+  const supported = browserSupportsPush();
+  if (!supported) {
+    logPush("warn", "availability: unsupported", {
+      hasNotification: typeof window !== "undefined" && typeof window.Notification === "function",
+      hasServiceWorker: typeof navigator !== "undefined" && "serviceWorker" in navigator,
+      hasPushManager: typeof window !== "undefined" && "PushManager" in window,
+    });
+    return "unsupported";
+  }
+  const missing = getMissingFirebaseKeys();
+  if (missing.length > 0) {
+    logPush("warn", "availability: unconfigured", { missing });
+    return "unconfigured";
+  }
+  if (Notification.permission === "denied") {
+    logPush("warn", "availability: denied", { permission: Notification.permission });
+    return "denied";
+  }
   return "available";
 }
 
@@ -100,16 +130,25 @@ async function getMessagingClient() {
 
 export async function requestPushPermission(): Promise<PushPermissionResult> {
   const availability = getPushAvailability();
+  logPush("info", "permission: request_start", {
+    availability,
+    currentPermission: typeof window !== "undefined" && typeof window.Notification === "function"
+      ? window.Notification.permission
+      : "unavailable",
+  });
   if (availability !== "available") {
     return { granted: false, message: getPushAvailabilityMessage(availability) ?? undefined };
   }
   const permissionRequest = Notification.permission === "default"
     ? Notification.requestPermission()
     : Promise.resolve(Notification.permission);
-  if (await permissionRequest !== "granted") {
+  const result = await permissionRequest;
+  logPush("info", "permission: request_result", { result });
+  if (result !== "granted") {
     return { granted: false, message: "Notifications were not enabled. You can still follow your queue in My Queue." };
   }
   if (!(await getFirebaseSupport())) {
+    logPush("warn", "permission: firebase_messaging_unsupported");
     return {
       granted: false,
       message: "Push alerts are not supported by this browser. You can still follow your queue in My Queue.",
@@ -202,12 +241,18 @@ export async function syncPushTokenForVisit(trackingToken: string, salonSlug: st
   }
 
   const messaging = await getMessagingClient();
+  logPush("info", "sync: registering_service_worker");
   const serviceWorkerRegistration = await navigator.serviceWorker.register("/sw.js");
+  logPush("info", "sync: requesting_fcm_token", { vapidLength: firebaseVapidKey().length });
   const token = await getToken(messaging, {
     vapidKey: firebaseVapidKey(),
     serviceWorkerRegistration,
   });
-  if (!token) throw new Error("Firebase did not return a browser push token.");
+  if (!token) {
+    logPush("error", "sync: empty_fcm_token");
+    throw new Error("Firebase did not return a browser push token.");
+  }
+  logPush("info", "sync: got_fcm_token", { tokenLength: token.length });
 
   const registrationKey = `${salonSlug}:${trackingToken}:${token}`;
   const existing = registeredTokens.get(registrationKey);
@@ -222,6 +267,10 @@ export async function syncPushTokenForVisit(trackingToken: string, salonSlug: st
       await removePreviousTokenRegistration(trackingToken, previous);
     }
     const result = await queueApi.registerPushToken(trackingToken, token);
+    logPush("info", "sync: backend_registered", {
+      registered: result.registered,
+      confirmationSent: result.confirmationSent ?? false,
+    });
     if (!result.registered) throw new Error("The backend did not confirm browser token registration.");
     if (!saveRegisteredToken(salonSlug, { fcmToken: token })) {
       console.warn("Queue alerts are registered, but this browser could not cache the token for refresh cleanup.");
