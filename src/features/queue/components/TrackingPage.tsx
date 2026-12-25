@@ -7,6 +7,7 @@ import { BottomNav } from "../../../components/layout/BottomNav";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
 import { ServiceCompletedModal, type CompletedReceiptData } from "./ServiceCompletedModal";
+import { QueueAlertsCard } from "./QueueAlertsCard";
 import { KineticLoader } from "../../../components/motion/QueueAnimations";
 import { EASE_CALM, ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
@@ -512,6 +513,11 @@ export function TrackingPage() {
               {trackingSaveWarning}
             </p>
           ) : null}
+
+          <QueueAlertsCard
+            visit={visit}
+            deepLink={trackingToken ? `/q/${encodeURIComponent(trackingToken)}` : salonSlug ? `/s/${salonSlug}/queue` : "/"}
+          />
 
           {/* Interactive Assigned Barber Card */}
           {visit.assignedBarber ? (

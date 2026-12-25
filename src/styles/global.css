@@ -3862,3 +3862,46 @@ button:disabled {
   line-height: 1.5;
   color: var(--ink-muted);
 }
+
+/* Queue Alerts Preferences Card */
+.queue-alerts-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(98, 91, 145, 0.16);
+  background: rgba(247, 246, 250, 0.92);
+}
+.queue-alerts-copy strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink, #27243A);
+}
+.queue-alerts-copy p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted, #6B687A);
+}
+.queue-alerts-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.queue-alert-btn {
+  border: 1px solid rgba(98, 91, 145, 0.2);
+  background: #fff;
+  color: var(--ink, #27243A);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.queue-alert-btn.is-primary {
+  background: var(--primary, #625B91);
+  border-color: var(--primary, #625B91);
+  color: #fff;
+}

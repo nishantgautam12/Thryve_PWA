@@ -411,9 +411,9 @@ export function DetailsPage() {
                     <MessageCircleIcon size={16} />
                   </span>
                   <span>
-                    <strong className="whatsapp-consent-text">Get queue updates on WhatsApp</strong>
+                    <strong className="whatsapp-consent-text">Save queue contact preference</strong>
                     <small className="whatsapp-consent-sub">
-                      Receive live turn alerts directly
+                      Automated WhatsApp alerts aren’t active. Share your tracking link free on WhatsApp after joining.
                     </small>
                   </span>
                 </span>
