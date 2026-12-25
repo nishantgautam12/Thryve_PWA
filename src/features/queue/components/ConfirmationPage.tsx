@@ -66,6 +66,7 @@ export function ConfirmationPage() {
   const [existingVisitLoading, setExistingVisitLoading] = useState(false);
   const [existingVisitError, setExistingVisitError] = useState("");
   const [existingVisit, setExistingVisit] = useState<TrackingVisit | null>(null);
+  const [existingVisitAttempt, setExistingVisitAttempt] = useState(0);
   const [pushSetupMessage, setPushSetupMessage] = useState("");
   const [attempt, setAttempt] = useState(0);
   const submitted = useRef(false);
@@ -127,7 +128,7 @@ export function ConfirmationPage() {
           return;
         }
         setExistingVisitError(
-          "This browser session could not securely retrieve the active booking. Return to the salon or contact the salon for help.",
+          "This browser session could not securely retrieve the active booking. Try again, reopen your saved tracking link, or ask the salon desk for help.",
         );
       })
       .catch((caught) => {
@@ -145,7 +146,7 @@ export function ConfirmationPage() {
     return () => {
       active = false;
     };
-  }, [error, salonSlug, navigate]);
+  }, [error, salonSlug, navigate, existingVisitAttempt]);
 
   const confirmation = journey.confirmation;
   const confirmationToken = confirmation?.trackingToken;
@@ -251,7 +252,7 @@ export function ConfirmationPage() {
 
               {existingVisitError ? (
                 <p className="notice-banner is-warn" role="alert">
-                  {existingVisitError} Return to the salon or contact the salon for help.
+                  {existingVisitError}
                 </p>
               ) : null}
 
@@ -310,7 +311,17 @@ export function ConfirmationPage() {
               ) : null}
 
               <div className="confirmation-actions">
-                {existingVisitError ? null : (
+                {existingVisitError ? (
+                  <button
+                    className="primary-button full-width"
+                    type="button"
+                    disabled={existingVisitLoading}
+                    onClick={() => setExistingVisitAttempt((value) => value + 1)}
+                  >
+                    <span>{existingVisitLoading ? "Retrying…" : "Retry booking recovery"}</span>
+                    <ArrowRightIcon size={17} />
+                  </button>
+                ) : (
                   <button
                     className="primary-button full-width"
                     type="button"

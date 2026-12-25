@@ -23,18 +23,13 @@ function IconBase({ size = 18, children, ...props }: IconProps) {
 
 export function ThryveLogoMark({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M5.5 7.5h13" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
-      <path d="M12 7.5v11" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" />
-      <path
-        d="M7.5 13c1.3-1.8 2.8-2.6 4.5-2.6s3.2.8 4.5 2.6"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        opacity="0.72"
-      />
-      <circle cx="12" cy="4.2" r="1.2" fill="currentColor" opacity="0.82" />
-    </svg>
+    <img
+      src="/thryve-logo.png"
+      alt="Thryve"
+      width={size}
+      height={size}
+      style={{ width: size, height: size, objectFit: "contain", borderRadius: 4, background: "#ffffff", display: "block" }}
+    />
   );
 }
 
