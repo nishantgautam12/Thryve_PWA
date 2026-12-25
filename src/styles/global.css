@@ -406,15 +406,12 @@ button:disabled {
 .thryve-wordmark {
   display: block;
   width: 132px;
-  height: 44px;
-  object-fit: cover;
-  object-position: center 55%;
-  mix-blend-mode: multiply;
+  height: 60px;
+  object-fit: contain;
 }
 
 .app-header--overlay .thryve-wordmark {
-  filter: invert(1);
-  mix-blend-mode: screen;
+  filter: brightness(0) invert(1);
 }
 
 .header-queue-link {

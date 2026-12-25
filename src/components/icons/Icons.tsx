@@ -24,7 +24,7 @@ function IconBase({ size = 18, children, ...props }: IconProps) {
 export function ThryveWordmark() {
   return (
     <img
-      src="/thryve-logo.png"
+      src="/thryve-wordmark.png"
       alt="Thryve"
       className="thryve-wordmark"
     />
