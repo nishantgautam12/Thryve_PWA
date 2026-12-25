@@ -3829,3 +3829,58 @@ button:disabled {
   border-color: var(--primary, #625B91);
   color: #fff;
 }
+
+/* In-app Notification Permission Popup Modal */
+.notif-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(24, 21, 38, 0.56);
+  backdrop-filter: blur(4px);
+}
+.notif-modal-card {
+  width: min(360px, 100%);
+  border-radius: 24px;
+  background: #ffffff;
+  padding: 26px 22px 22px;
+  text-align: center;
+  box-shadow: 0 26px 64px -16px rgba(24, 21, 38, 0.36);
+  border: 1px solid rgba(98, 91, 145, 0.14);
+}
+.notif-modal-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: rgba(98, 91, 145, 0.12);
+  color: var(--primary, #625B91);
+}
+.notif-modal-card h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink, #27243A);
+  letter-spacing: -0.02em;
+}
+.notif-modal-copy {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted, #625F72);
+}
+.notif-modal-note {
+  margin: 12px 0 18px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary, #625B91);
+}
+.notif-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

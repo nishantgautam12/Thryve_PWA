@@ -38,9 +38,9 @@ import {
   getMissingFirebaseKeys,
   getPushAvailability,
   getPushAvailabilityMessage,
-  requestPushPermission,
   savePushConsent,
 } from "../../../lib/notifications/customer-push";
+import { NotificationPermissionModal } from "../../queue/components/NotificationPermissionModal";
 
 const WEEKDAYS = [
   "monday",
@@ -153,8 +153,13 @@ export function SalonLanding() {
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [infoSheetOpen, setInfoSheetOpen] = useState(false);
   const [selectedBarber, setSelectedBarber] = useState<SalonBarber | null>(null);
-  const [pushPromptDismissed, setPushPromptDismissed] = useState(false);
-  const [pushPromptPending, setPushPromptPending] = useState(false);
+  const [pushPromptDismissed, setPushPromptDismissed] = useState(() => {
+    try {
+      return window.sessionStorage.getItem(`thryve:notif-prompt-dismissed:${salonSlug}`) === "1";
+    } catch {
+      return false;
+    }
+  });
   const [pushPromptMessage, setPushPromptMessage] = useState("");
   const [pushPermission, setPushPermission] = useState<NotificationPermission | "unsupported">(() => {
     if (typeof window === "undefined" || typeof window.Notification !== "function") return "unsupported";
@@ -162,6 +167,22 @@ export function SalonLanding() {
   });
   const pushAvailability = getPushAvailability();
   const pushAvailable = pushAvailability === "available";
+  const showNotifModal =
+    !loading &&
+    !error &&
+    typeof window !== "undefined" &&
+    typeof window.Notification === "function" &&
+    pushPermission === "default" &&
+    !pushPromptDismissed;
+
+  const dismissNotifModal = () => {
+    setPushPromptDismissed(true);
+    try {
+      window.sessionStorage.setItem(`thryve:notif-prompt-dismissed:${salonSlug}`, "1");
+    } catch {
+      // ignore storage restrictions
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -453,60 +474,11 @@ export function SalonLanding() {
             </p>
           ) : null}
 
-          {pushAvailable && pushPermission === "default" && !pushPromptDismissed ? (
-            <section className="queue-alerts-card" aria-label="Enable queue notifications">
-              <div className="queue-alerts-copy">
-                <strong>Allow notifications for live queue updates</strong>
-                <p>
-                  Get instant alerts when your booking is confirmed, your position moves, and when it&apos;s your turn.
-                </p>
-              </div>
-              <div className="queue-alerts-actions">
-                <button
-                  type="button"
-                  className="queue-alert-btn is-primary"
-                  disabled={pushPromptPending}
-                  onClick={async () => {
-                    triggerHaptic(6);
-                    setPushPromptPending(true);
-                    setPushPromptMessage("");
-                    try {
-                      const result = await requestPushPermission();
-                      if (typeof window !== "undefined" && typeof window.Notification === "function") {
-                        setPushPermission(window.Notification.permission);
-                      }
-                      if (result.granted) {
-                        savePushConsent(salonSlug, true);
-                        journey?.setWebPushConsent(true);
-                        setPushPromptMessage("Notifications allowed! We'll send a confirmation alert when you book.");
-                      } else {
-                        savePushConsent(salonSlug, false);
-                        journey?.setWebPushConsent(false);
-                        setPushPromptMessage(result.message ?? "Notifications were not enabled.");
-                      }
-                    } finally {
-                      setPushPromptPending(false);
-                    }
-                  }}
-                >
-                  {pushPromptPending ? "Requesting…" : "Allow notifications"}
-                </button>
-                <button
-                  type="button"
-                  className="queue-alert-btn"
-                  onClick={() => setPushPromptDismissed(true)}
-                >
-                  Not now
-                </button>
-              </div>
-            </section>
-          ) : null}
-
           {pushPromptMessage ? (
             <p className="notice-banner" role="status">{pushPromptMessage}</p>
           ) : null}
 
-          {!pushAvailable && !pushPromptDismissed ? (
+          {!pushAvailable && pushPermission !== "default" ? (
             <p className="notice-banner is-warn" role="status">
               <span>
                 {pushAvailability === "unconfigured"
@@ -948,6 +920,21 @@ export function SalonLanding() {
             </div>
           ) : null}
         </BottomSheet>
+
+        <NotificationPermissionModal
+          open={showNotifModal}
+          salonSlug={salonSlug}
+          salonName={salon.name}
+          onClose={dismissNotifModal}
+          onResult={(granted, message) => {
+            if (typeof window !== "undefined" && typeof window.Notification === "function") {
+              setPushPermission(window.Notification.permission);
+            }
+            savePushConsent(salonSlug, granted);
+            journey?.setWebPushConsent(granted);
+            setPushPromptMessage(message);
+          }}
+        />
       </div>
     </main>
   );
