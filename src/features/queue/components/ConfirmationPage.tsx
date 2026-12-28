@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
-import { JourneySteps } from "../../../components/layout/JourneySteps";
+import { TicketBadge } from "../../../components/brand/TicketBadge";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
 import { KineticLoader } from "../../../components/motion/QueueAnimations";
-import { EASE_CALM, ScreenReveal } from "../../../components/motion/MotionPrimitives";
-import { ArrowRightIcon, MessageCircleIcon, ShareIcon } from "../../../components/icons/Icons";
+import { ScreenReveal } from "../../../components/motion/MotionPrimitives";
+import { ArrowRightIcon, BellIcon, HomeIcon, ShareIcon, WhatsAppIcon } from "../../../components/icons/Icons";
 import { useJourney } from "../../../app/providers/JourneyProvider";
 import { ApiError, setCustomerSessionVerified } from "../../../lib/api/client";
 import { getCustomerMessage } from "../../../lib/api/customer-message";
@@ -17,10 +16,9 @@ import { saveTrackingToken } from "../api/tracking-reference";
 import type { TrackingVisit } from "../../../types/api";
 import { isActiveVisitStatus } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
-import { getVisitHeadline } from "../visit-status";
+import { getVisitHeadline, getVisitState } from "../visit-status";
 import { QueuePass } from "./QueuePass";
 import { triggerHaptic } from "../../../lib/haptics";
-import { useThemeColor } from "../../../lib/useThemeColor";
 import { normalizeIndianMobile } from "../../../lib/phone";
 import {
   getPushAvailability,
@@ -225,8 +223,6 @@ export function ConfirmationPage() {
     setAttempt((value) => value + 1);
   }
 
-  useThemeColor(error ? null : "#1f090f");
-
   if (loading) {
     return (
       <KineticLoader
@@ -241,9 +237,10 @@ export function ConfirmationPage() {
     if (error.code === "ACTIVE_QUEUE_VISIT" || error.code === "ACTIVE_VISIT_EXISTS") {
       return (
         <main className="screen">
-          <AppHeader backTo={`/s/${salonSlug}`} title={existingVisit?.salon?.name ?? "Your booking"} />
+          <AppHeader backTo={`/s/${salonSlug}`} />
           <div className="wrap page-body reveal">
             <div className="page-heading">
+              {existingVisit?.salon ? <p className="eyebrow">{existingVisit.salon.name}</p> : null}
               <h1 className="page-title">
                 {existingVisitLoading ? "Finding your booking" : "You're already in the queue"}
               </h1>
@@ -295,7 +292,8 @@ export function ConfirmationPage() {
                 type="button"
                 onClick={() => navigate(`/s/${salonSlug}`)}
               >
-                Back to Salon
+                <HomeIcon size={20} />
+                <span>Back to Home</span>
               </button>
             </div>
           </div>
@@ -376,29 +374,25 @@ export function ConfirmationPage() {
   }
 
   return (
-    <main className="screen on-dark is-stage">
-      <AppHeader title={tracking?.salon?.name ?? "Booking confirmed"} />
+    <main className="screen">
+      <AppHeader />
 
-      <div className="wrap page-body">
-        <JourneySteps current="ticket" />
-
-        <div className="page-heading is-centered">
-          <h1 className="page-title">
-            {tracking ? getVisitHeadline(tracking) : "You're in the queue"}
+      <div className="wrap page-body confirmation-body">
+        <ScreenReveal className="confirmation-heading">
+          <TicketBadge celebrate />
+          <h1>
+            {tracking && getVisitState(tracking) !== "waiting"
+              ? getVisitHeadline(tracking)
+              : "You're in the Queue!"}
           </h1>
-          <p>Here's your ticket. Your place updates by itself.</p>
-        </div>
+          <p>Your token has been generated successfully.</p>
+        </ScreenReveal>
 
-        <div className="ticket-slot">
-          <motion.section
-            aria-label="Your queue pass"
-            initial={{ y: "-100%" }}
-            animate={{ y: 0 }}
-            transition={{ duration: 0.9, delay: 0.15, ease: EASE_CALM }}
-          >
+        <ScreenReveal delay={0.1}>
+          <section aria-label="Your queue pass">
             <QueuePass visit={passVisit} name={getBookedName(booked.tokenNumber, booked.createdAt)} />
-          </motion.section>
-        </div>
+          </section>
+        </ScreenReveal>
 
         {trackingError ? (
           <div className="notice-banner" role="status">
@@ -428,16 +422,30 @@ export function ConfirmationPage() {
           </button>
           {canOfferAlerts ? (
             <button
-              className="secondary-button full-width"
+              className="outline-button full-width"
               type="button"
               disabled={pushEnablePending}
               onClick={() => void enableAlerts()}
             >
-              {pushEnablePending ? "Turning on…" : "Alert me when it's my turn"}
+              <BellIcon size={20} />
+              <span>{pushEnablePending ? "Turning on…" : "Alert me when it's my turn"}</span>
             </button>
           ) : null}
           {pushSetupMessage ? (
             <p className="quiet is-centered" role="status">{pushSetupMessage}</p>
+          ) : null}
+          <button className="secondary-button full-width" type="button" onClick={share}>
+            <ShareIcon size={20} />
+            <span>Share Tracking Link</span>
+          </button>
+          <a className="outline-button full-width" href={whatsappUrl} target="_blank" rel="noreferrer">
+            <WhatsAppIcon size={22} />
+            <span>Share on WhatsApp</span>
+          </a>
+          {shareMessage ? (
+            <p className="quiet is-centered" role="status">
+              {shareMessage}
+            </p>
           ) : null}
         </ScreenReveal>
 
@@ -460,23 +468,9 @@ export function ConfirmationPage() {
           </section>
         ) : null}
 
-        <div className="button-row">
-          <button className="secondary-button" type="button" onClick={share}>
-            <ShareIcon size={17} />
-            <span>Share Tracking Link</span>
-          </button>
-          <a className="secondary-button" href={whatsappUrl} target="_blank" rel="noreferrer">
-            <MessageCircleIcon size={17} />
-            <span>WhatsApp</span>
-          </a>
-        </div>
-        {shareMessage ? (
-          <p className="quiet is-centered" role="status">
-            {shareMessage}
-          </p>
-        ) : null}
         <button className="text-button full-width" type="button" onClick={backToSalon}>
-          Back to Salon
+          <HomeIcon size={20} />
+          <span>Back to Home</span>
         </button>
       </div>
     </main>

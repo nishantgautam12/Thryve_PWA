@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { InfoCircleIcon } from "../../../components/icons/Icons";
 import {
   isNotificationSoundEnabled,
   playThryveNotificationSound,
@@ -119,21 +120,19 @@ export function QueueAlertsCard({ visit, deepLink, message }: QueueAlertsCardPro
   const hint =
     message ||
     (permission === "granted"
-      ? "We'll alert you as your turn approaches."
+      ? "We'll notify you when it's almost your turn."
       : permission === "denied"
         ? "Notifications are blocked in your browser settings."
         : permission === "unsupported"
           ? isIosBrowserTab()
             ? "On iPhone, tap Share, then Add to Home Screen to get alerts."
             : "Keep this page open to follow your turn."
-          : "Get a nudge as your turn approaches.");
+          : "Turn on alerts and we'll notify you when it's almost your turn.");
 
   return (
-    <section className="panel alerts-row" aria-label="Turn alerts">
-      <p>
-        <strong>Turn alerts</strong>
-        <small role={message ? "status" : undefined}>{hint}</small>
-      </p>
+    <section className="info-note" aria-label="Turn alerts">
+      <InfoCircleIcon size={24} />
+      <p role={message ? "status" : undefined}>{hint}</p>
       {permission === "default" ? (
         <button type="button" className="inline-link" onClick={() => void requestAlerts()}>
           Turn on

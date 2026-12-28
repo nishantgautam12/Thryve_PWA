@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { BottomNav } from "../../../components/layout/BottomNav";
-import { MirrorMark } from "../../../components/brand/Mirror";
+import { TicketBadge } from "../../../components/brand/TicketBadge";
 import { ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import { StarIcon } from "../../../components/icons/Icons";
 import { formatInr } from "../../../lib/format";
@@ -115,7 +115,7 @@ export function HistoryPage() {
 
   return (
     <main className="screen">
-      <AppHeader backTo={`/s/${salonSlug}`} title="History" />
+      <AppHeader backTo={`/s/${salonSlug}`} />
 
       <div className="wrap page-body">
         <h1 className="page-title">Your visits</h1>
@@ -193,7 +193,7 @@ export function HistoryPage() {
           </div>
         ) : (
           <ScreenReveal className="empty-state">
-            <MirrorMark />
+            <TicketBadge />
             <h2>No visits yet</h2>
             <p>
               {tab === "all"

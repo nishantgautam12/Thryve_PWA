@@ -1,4 +1,4 @@
-import { MirrorMark } from "../brand/Mirror";
+import { TicketBadge } from "../brand/TicketBadge";
 import { ThryveWordmark } from "../icons/Icons";
 import { useReconnect } from "../../lib/useOnline";
 
@@ -7,20 +7,17 @@ export function FeedbackState({
   message,
   retry,
   action,
-  lit = false,
 }: {
   title: string;
   message: string;
   retry?: () => void;
   action?: { label: string; onClick: () => void };
-  /** Lights the mark, for messages that aren't about something going wrong. */
-  lit?: boolean;
 }) {
   return (
     <main className="feedback-page">
       <ThryveWordmark />
       <div className="feedback-body reveal">
-        <MirrorMark lit={lit} />
+        <TicketBadge />
         <h1>{title}</h1>
         <p>{message}</p>
         {retry || action ? (

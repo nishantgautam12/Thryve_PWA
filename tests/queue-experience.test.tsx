@@ -58,10 +58,10 @@ describe("My Queue at a glance", () => {
     const { container } = openQueue();
     expect(await screen.findByRole("heading", { name: /#08/ })).toBeInTheDocument();
     expect(screen.getByText("Rahul Sharma")).toBeInTheDocument();
-    expect(screen.getByText("Position").parentElement).toHaveTextContent("3");
-    expect(screen.getByText("Customers ahead").parentElement).toHaveTextContent("2");
+    expect(screen.getByText("Your position").parentElement).toHaveTextContent("3");
+    expect(screen.getByText("2 customers ahead")).toBeInTheDocument();
     expect(screen.getByText("Estimated wait").parentElement).toHaveTextContent("25 min");
-    expect(screen.getByText("Waiting", { selector: ".status-pill" })).toBeInTheDocument();
+    expect(screen.getByText("Waiting", { selector: ".step-status" })).toBeInTheDocument();
     expect(container).not.toHaveTextContent("internal-visit-id");
   });
 

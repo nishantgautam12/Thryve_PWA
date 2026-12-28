@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AppHeader } from "../../../components/layout/AppHeader";
-import { JourneySteps } from "../../../components/layout/JourneySteps";
-import { ArrowRightIcon, CheckIcon } from "../../../components/icons/Icons";
+import {
+  ArrowRightIcon,
+  BellIcon,
+  CheckIcon,
+  InfoCircleIcon,
+  NoteIcon,
+  PhoneIcon,
+  UserIcon,
+  WhatsAppIcon,
+} from "../../../components/icons/Icons";
 import { useJourney } from "../../../app/providers/JourneyProvider";
 import { servicesApi } from "../../services/api/services.api";
 import { isActiveVisitStatus, type QueueAvailability, type SalonService } from "../../../types/api";
@@ -82,7 +90,6 @@ export function DetailsPage() {
   const [name, setName] = useState(journey.customerName);
   const [phone, setPhone] = useState(journey.phone);
   const [notes, setNotes] = useState(journey.notes);
-  const [startedWithNote] = useState(() => Boolean(journey.notes));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [existingQueueCheck, setExistingQueueCheck] = useState(false);
   const [existingQueueError, setExistingQueueError] = useState("");
@@ -264,14 +271,13 @@ export function DetailsPage() {
 
   return (
     <main className="screen details-screen">
-      <AppHeader backTo={`/s/${salonSlug}/services`} salonSlug={salonSlug} title="Your details" />
+      <AppHeader backTo={`/s/${salonSlug}/services`} salonSlug={salonSlug} />
 
       <form className="screen-form" onSubmit={submit} noValidate>
         <div className="wrap page-body reveal">
-          <JourneySteps current="details" />
           <div className="page-heading">
-            <h1 className="page-title">Who's joining the queue?</h1>
-            <p>Just a name and a mobile number.</p>
+            <h1 className="page-title">Your Details</h1>
+            <p>We'll use this to manage your queue.</p>
           </div>
 
           {loadError ? (
@@ -290,10 +296,16 @@ export function DetailsPage() {
 
           <div className="form-stack">
             <label className="field-group">
-              <span className="field-label">Full name</span>
+              <span className="field-label">
+                Full Name <i aria-hidden="true">*</i>
+              </span>
               <div className={`input-wrap ${errors.name ? "error" : ""}`}>
+                <span className="input-icon" aria-hidden="true">
+                  <UserIcon size={22} />
+                </span>
                 <input
                   ref={nameInput}
+                  required
                   value={name}
                   onChange={(event) => {
                     updateCustomerDetails({ customerName: event.target.value });
@@ -316,10 +328,16 @@ export function DetailsPage() {
             </label>
 
             <label className="field-group">
-              <span className="field-label">Mobile number</span>
+              <span className="field-label">
+                Mobile Number <i aria-hidden="true">*</i>
+              </span>
               <div className={`input-wrap ${errors.phone ? "error" : ""}`}>
+                <span className="input-icon" aria-hidden="true">
+                  <PhoneIcon size={22} />
+                </span>
                 <input
                   ref={phoneInput}
+                  required
                   value={phone}
                   onChange={(event) => {
                     updateCustomerDetails({ phone: event.target.value });
@@ -332,7 +350,7 @@ export function DetailsPage() {
                   enterKeyHint="done"
                   maxLength={24}
                   aria-invalid={Boolean(errors.phone)}
-                  aria-describedby={errors.phone ? "phone-error" : "phone-hint"}
+                  aria-describedby={errors.phone ? "phone-error" : "phone-note"}
                 />
                 {normalizeIndianMobile(phone) && !errors.phone ? (
                   <CheckIcon className="input-valid" size={18} strokeWidth={2.4} />
@@ -342,12 +360,82 @@ export function DetailsPage() {
                 <small className="field-error" id="phone-error" role="alert">
                   {errors.phone}
                 </small>
-              ) : (
-                <small className="field-hint" id="phone-hint">
-                  Lets you find your place in the queue from any phone.
-                </small>
-              )}
+              ) : null}
             </label>
+
+            <div className="consents" role="group" aria-label="Queue updates">
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={journey.whatsappConsent}
+                  onChange={(event) => {
+                    triggerHaptic(6);
+                    journey.setWhatsappConsent(event.target.checked);
+                  }}
+                />
+                <WhatsAppIcon size={22} />
+                <span>Get queue updates on WhatsApp</span>
+              </label>
+              {pushAvailability === "available" ? (
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={journey.webPushConsent}
+                    disabled={pushPermissionPending}
+                    onChange={async (event) => {
+                      triggerHaptic(6);
+                      if (!event.target.checked) {
+                        journey.setWebPushConsent(false);
+                        savePushConsent(salonSlug, false);
+                        setPushConsentMessage("");
+                        return;
+                      }
+                      setPushPermissionPending(true);
+                      try {
+                        const result = await requestPushPermission();
+                        journey.setWebPushConsent(result.granted);
+                        savePushConsent(salonSlug, result.granted);
+                        setPushConsentMessage(result.message ?? "");
+                      } catch {
+                        journey.setWebPushConsent(false);
+                        savePushConsent(salonSlug, false);
+                        setPushConsentMessage(
+                          "Alerts couldn't be turned on. You can still follow your turn in My Queue.",
+                        );
+                      } finally {
+                        setPushPermissionPending(false);
+                      }
+                    }}
+                  />
+                  <BellIcon size={22} />
+                  <span>Alert me on this device</span>
+                </label>
+              ) : null}
+              {pushConsentMessage ? (
+                <p className="field-hint" role="status">{pushConsentMessage}</p>
+              ) : null}
+            </div>
+
+            <label className="field-group">
+              <span className="field-label">Notes (Optional)</span>
+              <div className="input-wrap is-note">
+                <span className="input-icon" aria-hidden="true">
+                  <NoteIcon size={22} />
+                </span>
+                <textarea
+                  value={notes}
+                  onChange={(event) => updateCustomerDetails({ notes: event.target.value })}
+                  placeholder="e.g. preferred barber, specific style"
+                  maxLength={500}
+                  rows={3}
+                />
+              </div>
+            </label>
+          </div>
+
+          <div className="info-note" id="phone-note">
+            <InfoCircleIcon size={24} />
+            <p>No OTP required. We'll use your number only to find and manage your booking.</p>
           </div>
 
           <section aria-label="Your Selection">
@@ -387,84 +475,6 @@ export function DetailsPage() {
               </div>
             )}
           </section>
-
-          <section aria-label="Staying in touch">
-            <div className="section-heading">
-              <h2>Staying in touch</h2>
-            </div>
-            <div className="panel">
-              {pushAvailability === "available" ? (
-                <label className="switch-row">
-                  <span>
-                    <strong>Turn alerts</strong>
-                    <small>Notify me on this device as my turn approaches</small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={journey.webPushConsent}
-                    disabled={pushPermissionPending}
-                    onChange={async (event) => {
-                      triggerHaptic(6);
-                      if (!event.target.checked) {
-                        journey.setWebPushConsent(false);
-                        savePushConsent(salonSlug, false);
-                        setPushConsentMessage("");
-                        return;
-                      }
-                      setPushPermissionPending(true);
-                      try {
-                        const result = await requestPushPermission();
-                        journey.setWebPushConsent(result.granted);
-                        savePushConsent(salonSlug, result.granted);
-                        setPushConsentMessage(result.message ?? "");
-                      } catch {
-                        journey.setWebPushConsent(false);
-                        savePushConsent(salonSlug, false);
-                        setPushConsentMessage(
-                          "Alerts couldn't be turned on. You can still follow your turn in My Queue.",
-                        );
-                      } finally {
-                        setPushPermissionPending(false);
-                      }
-                    }}
-                  />
-                </label>
-              ) : null}
-              {pushConsentMessage ? (
-                <p className="field-hint" role="status">{pushConsentMessage}</p>
-              ) : null}
-              <label className="switch-row">
-                <span>
-                  <strong>WhatsApp</strong>
-                  <small>The salon may contact me on WhatsApp about this visit</small>
-                </span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  checked={journey.whatsappConsent}
-                  onChange={(event) => {
-                    triggerHaptic(6);
-                    journey.setWhatsappConsent(event.target.checked);
-                  }}
-                />
-              </label>
-            </div>
-          </section>
-
-          <details className="more-options" open={startedWithNote}>
-            <summary>Add a note for the salon</summary>
-            <label className="field-group">
-              <span className="field-label">Note for the salon</span>
-              <textarea
-                value={notes}
-                onChange={(event) => updateCustomerDetails({ notes: event.target.value })}
-                placeholder="For example, a preferred barber or style"
-                maxLength={500}
-                rows={3}
-              />
-            </label>
-          </details>
         </div>
 
         <div className="dock">
@@ -480,10 +490,7 @@ export function DetailsPage() {
               </button>
             ) : (
               <button className="primary-button full-width" type="submit" disabled={isSubmitDisabled}>
-                <span>
-                  {checking ? "One moment…" : getQueueButtonLabel(queueAvailability?.status)}
-                </span>
-                <ArrowRightIcon size={18} />
+                {checking ? "One moment…" : getQueueButtonLabel(queueAvailability?.status)}
               </button>
             )}
           </div>

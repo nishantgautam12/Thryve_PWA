@@ -128,8 +128,8 @@ describe("active booking recovery", () => {
     expect(await screen.findByText("You're in the queue")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /#09/ })).toBeInTheDocument();
     expect(bookingLookupApi.findActiveVisit).toHaveBeenCalledWith("salon-a", PHONE);
-    expect(screen.getByText("Position").parentElement).toHaveTextContent("3");
-    expect(screen.getByText("Waiting", { selector: ".status-pill" })).toBeInTheDocument();
+    expect(screen.getByText("Your position").parentElement).toHaveTextContent("3");
+    expect(screen.getByText("Waiting", { selector: ".step-status" })).toBeInTheDocument();
     expect(screen.getByText(/20–25 min/)).toBeInTheDocument();
     expect(queueApi.join).not.toHaveBeenCalled();
   });
@@ -148,7 +148,7 @@ describe("active booking recovery", () => {
       lastCompletedVisit: { ...visit, status: "COMPLETED", queuePosition: null },
     });
     const user = open("/s/salon-a");
-    const book = await screen.findByRole("button", { name: "Join the queue" });
+    const book = await screen.findByRole("button", { name: "Book Your Turn" });
     await waitFor(() => expect(book).toBeEnabled());
     expect(screen.queryByRole("dialog", { name: "Enter your mobile number" })).not.toBeInTheDocument();
     await user.click(book);
@@ -160,7 +160,7 @@ describe("active booking recovery", () => {
     await lookUp(user, "9876543210");
     expect(await screen.findByText(/No active booking found for this number/)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Enter your mobile number" })).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Join the queue" }));
+    await user.click(screen.getByRole("button", { name: "Book Your Turn" }));
     expect(await screen.findByText("Service menu")).toBeInTheDocument();
     expect(JSON.parse(window.sessionStorage.getItem(JOURNEY_KEY) ?? "{}")).toMatchObject({ phone: PHONE });
   });
@@ -170,7 +170,7 @@ describe("active booking recovery", () => {
     await screen.findByPlaceholderText("10-digit mobile number");
     await user.click(screen.getByRole("button", { name: "Close panel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Join the queue" }));
+    await user.click(screen.getByRole("button", { name: "Book Your Turn" }));
     expect(await screen.findByText("Service menu")).toBeInTheDocument();
     expect(bookingLookupApi.findActiveVisit).not.toHaveBeenCalled();
   });
@@ -187,7 +187,7 @@ describe("active booking recovery", () => {
     vi.mocked(queueApi.myQueue).mockRejectedValue(new ApiError("NETWORK_ERROR", "Offline", 0));
     open("/s/salon-a");
     expect(await screen.findByText(/couldn't check whether you already have a booking/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Join the queue" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Book Your Turn" })).toBeDisabled();
     expect(screen.queryByRole("dialog", { name: "Enter your mobile number" })).not.toBeInTheDocument();
   });
 
@@ -226,9 +226,9 @@ describe("active booking recovery", () => {
     open("/s/salon-a/confirmation");
     const pass = await screen.findByRole("region", { name: "Existing active booking" });
     expect(pass).toHaveTextContent("#09");
-    expect(pass).toHaveTextContent("Customers ahead2");
+    expect(pass).toHaveTextContent("2 customers ahead");
     expect(pass).toHaveTextContent("20–25 min");
-    expect(pass).toHaveTextContent("Waiting");
+    expect(pass).toHaveTextContent("Position3");
     expect(queueApi.join).toHaveBeenCalledOnce();
   });
 

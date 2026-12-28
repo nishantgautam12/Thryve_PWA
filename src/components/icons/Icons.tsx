@@ -56,6 +56,44 @@ export function ChevronRightIcon(props: IconProps) {
   );
 }
 
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="m6 9 6 6 6-6" />
+    </IconBase>
+  );
+}
+
+export function ChevronUpIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="m6 15 6-6 6 6" />
+    </IconBase>
+  );
+}
+
+export function BellIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M6.2 16.5V11a5.8 5.8 0 0 1 11.6 0v5.5l1.4 1.5H4.8l1.4-1.5Z" />
+      <path d="M10 20.5h4" />
+    </IconBase>
+  );
+}
+
+/** Green speech bubble with a handset, so the channel is recognised at a glance. */
+export function WhatsAppIcon({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 1.8a10.2 10.2 0 0 0-8.8 15.3L1.8 22.2l5.3-1.4A10.2 10.2 0 1 0 12 1.8Z" fill="#2db742" />
+      <path
+        d="M8.9 7.2c-.3-.6-.9-.6-1.3-.2-1 .9-1.2 2.2-.6 3.6a11.6 11.6 0 0 0 6.3 6c1.5.6 2.9.2 3.6-.9.3-.5.2-1-.3-1.3l-1.7-.9c-.5-.2-.8-.1-1.1.3l-.6.7c-.2.3-.5.3-.8.2a7.6 7.6 0 0 1-3.5-3.1c-.2-.3-.1-.6.1-.8l.5-.6c.3-.3.3-.6.2-.9l-.8-2.1Z"
+        fill="#fff"
+      />
+    </svg>
+  );
+}
+
 export function ChevronLeftIcon(props: IconProps) {
   return (
     <IconBase {...props}>
@@ -237,9 +275,10 @@ export function MessageCircleIcon(props: IconProps) {
 export function ShareIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M12 15.5V4.5" />
-      <path d="m7.8 8.5 4.2-4 4.2 4" />
-      <path d="M5 14v4.2a1.8 1.8 0 0 0 1.8 1.8h10.4a1.8 1.8 0 0 0 1.8-1.8V14" />
+      <circle cx="17.5" cy="5.5" r="2.6" />
+      <circle cx="6.5" cy="12" r="2.6" />
+      <circle cx="17.5" cy="18.5" r="2.6" />
+      <path d="m8.8 10.7 6.4-3.9M8.8 13.3l6.4 3.9" />
     </IconBase>
   );
 }

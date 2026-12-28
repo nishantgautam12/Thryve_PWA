@@ -2,15 +2,16 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
-import { JourneySteps } from "../../../components/layout/JourneySteps";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { LoadErrorState } from "../../../components/feedback/FeedbackState";
 import { EASE_CALM } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
+  CategoryFallbackIcon,
   CheckIcon,
+  ChevronUpIcon,
+  ClockIcon,
   CloseIcon,
-  PlusIcon,
   SearchIcon,
   TrashIcon,
 } from "../../../components/icons/Icons";
@@ -130,12 +131,13 @@ export function ServicesPage() {
   if (loading) {
     return (
       <main className="screen">
-        <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Services" />
+        <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} />
         <div className="wrap page-body" aria-label="Loading services" aria-busy="true">
           <div className="skeleton" style={{ height: 32, width: "70%" }} />
           <div className="skeleton" style={{ height: 44 }} />
-          <div className="skeleton" style={{ height: 252 }} />
-          <div className="skeleton" style={{ height: 168 }} />
+          <div className="skeleton" style={{ height: 112 }} />
+          <div className="skeleton" style={{ height: 112 }} />
+          <div className="skeleton" style={{ height: 112 }} />
         </div>
       </main>
     );
@@ -151,33 +153,14 @@ export function ServicesPage() {
     );
   }
 
-  const groupedServices =
-    category === "All" && serviceCategories.length > 1
-      ? serviceCategories
-          .map((cat) => ({
-            category: cat,
-            items: visible.filter((service) => categoryMatches(service.category, cat)),
-          }))
-          .filter((group) => group.items.length > 0)
-      : [{ category: category === "All" ? "" : category, items: visible }];
-
-  const uncategorized =
-    category === "All" && serviceCategories.length > 1
-      ? visible.filter((service) => !service.category.trim())
-      : [];
-  if (uncategorized.length > 0) {
-    groupedServices.push({ category: "Other", items: uncategorized });
-  }
-
   return (
     <main className="screen service-screen">
-      <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Services" />
+      <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} />
 
       <div className="wrap page-body reveal">
-        <JourneySteps current="services" />
         <div className="page-heading">
-          <h1 className="page-title">What would you like today?</h1>
-          <p>Choose as many as you need for one visit.</p>
+          <h1 className="page-title">Select Services</h1>
+          <p>Choose one or more services to join the queue.</p>
         </div>
 
         {services.length >= SEARCH_FROM ? (
@@ -247,45 +230,48 @@ export function ServicesPage() {
             ) : null}
           </div>
         ) : (
-          groupedServices.map((group) => (
-            <section className="menu-group" key={group.category || "all"}>
-              {group.category && category === "All" ? <h2>{group.category}</h2> : null}
-              <div className="panel">
-                {group.items.map((service) => {
-                  const checked = journey.selectedIds.includes(service.id);
-                  return (
-                    <button
-                      type="button"
-                      key={service.id}
-                      className="option"
-                      onClick={() => toggle(service.id)}
-                      aria-pressed={checked}
-                    >
-                      {service.imageUrl && !failedImages[service.id] ? (
-                        <img
-                          src={service.imageUrl}
-                          alt=""
-                          loading="lazy"
-                          onError={() => setFailedImages((c) => ({ ...c, [service.id]: true }))}
-                        />
-                      ) : null}
-                      <span className="row-copy">
-                        <strong>{service.name}</strong>
-                        <span className="option-meta tabular">
-                          <b>{formatInr(service.price)}</b>
-                          <span>{formatMinutes(service.estimatedDuration)}</span>
-                        </span>
-                        {service.description ? <small>{service.description}</small> : null}
+          <div className="service-list">
+            {visible.map((service) => {
+              const checked = journey.selectedIds.includes(service.id);
+              return (
+                <button
+                  type="button"
+                  key={service.id}
+                  className="service-card"
+                  onClick={() => toggle(service.id)}
+                  aria-pressed={checked}
+                >
+                  {service.imageUrl && !failedImages[service.id] ? (
+                    <img
+                      className="service-photo"
+                      src={service.imageUrl}
+                      alt=""
+                      loading="lazy"
+                      onError={() => setFailedImages((c) => ({ ...c, [service.id]: true }))}
+                    />
+                  ) : (
+                    <span className="service-photo">
+                      <CategoryFallbackIcon category={`${service.category} ${service.name}`} size={30} />
+                    </span>
+                  )}
+                  <span className="service-copy">
+                    <strong>{service.name}</strong>
+                    {service.description ? <small>{service.description}</small> : null}
+                    <span className="service-meta tabular">
+                      <span>
+                        <ClockIcon size={18} />
+                        {formatMinutes(service.estimatedDuration)}
                       </span>
-                      <span className="option-check" aria-hidden="true">
-                        {checked ? <CheckIcon size={18} strokeWidth={2.4} /> : <PlusIcon size={18} strokeWidth={2} />}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))
+                      <b>{formatInr(service.price)}</b>
+                    </span>
+                  </span>
+                  <span className="check-box" aria-hidden="true">
+                    {checked ? <CheckIcon size={16} strokeWidth={2.6} /> : null}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
 
@@ -298,8 +284,12 @@ export function ServicesPage() {
             exit={{ y: 40, opacity: 0 }}
             transition={{ duration: 0.28, ease: EASE_CALM }}
           >
-            <div className="basket-inner on-dark">
+            <div className="basket-inner">
               <button type="button" className="basket-summary" onClick={() => setReviewSheetOpen(true)}>
+                <span className="basket-count">
+                  {selected.length} {selected.length === 1 ? "Service" : "Services"} Selected
+                  <ChevronUpIcon size={16} strokeWidth={2} />
+                </span>
                 <span className="basket-total tabular">
                   <AnimatePresence mode="popLayout" initial={false}>
                     <motion.strong
@@ -312,15 +302,10 @@ export function ServicesPage() {
                       {formatInr(total)}
                     </motion.strong>
                   </AnimatePresence>
-                  <span>{formatMinutes(totalDuration)}</span>
-                </span>
-                <span className="basket-count">
-                  {selected.length} {selected.length === 1 ? "service" : "services"} selected
                 </span>
               </button>
               <button className="primary-button" type="button" onClick={goToDetails}>
-                <span>Continue</span>
-                <ArrowRightIcon size={18} />
+                Continue
               </button>
             </div>
           </motion.div>

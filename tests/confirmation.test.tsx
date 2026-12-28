@@ -127,7 +127,7 @@ describe("queue confirmation", () => {
     expect(await screen.findByText("Test Salon")).toBeInTheDocument();
     expect(screen.getByText("#23")).toBeInTheDocument();
     expect(screen.getByText("Position").parentElement).toHaveTextContent("3");
-    expect(screen.getByText("Customers ahead").parentElement).toHaveTextContent("2");
+    expect(screen.getByText("2 customers ahead")).toBeInTheDocument();
     expect(queueApi.myQueue).toHaveBeenCalledWith("test-salon");
     expect(queueApi.join).toHaveBeenCalledWith("test-salon", expect.objectContaining({
       notificationConsent: { webPush: false, whatsapp: true, sms: false },
@@ -159,7 +159,7 @@ describe("queue confirmation", () => {
       </MemoryRouter>,
     );
 
-    await userEvent.setup().click(await screen.findByRole("button", { name: "Back to Salon" }));
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Back to Home" }));
     expect(await screen.findByText("Salon home")).toBeInTheDocument();
   });
 });

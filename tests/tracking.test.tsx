@@ -47,7 +47,7 @@ describe("live queue tracking", () => {
     expect(await screen.findByText("QR Studio A")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /#07/ })).toBeInTheDocument();
     expect(screen.getByText("It's your turn")).toBeInTheDocument();
-    expect(screen.getByText("Assigned", { selector: ".status-pill" })).toBeInTheDocument();
+    expect(screen.getByText("Assigned", { selector: ".step-status" })).toBeInTheDocument();
     expect(screen.getByText("Alex Barber")).toBeInTheDocument();
     expect(screen.getByText("Signature Cut")).toBeInTheDocument();
     // Queue figures no longer apply once a barber has been assigned.
@@ -56,7 +56,7 @@ describe("live queue tracking", () => {
     expect(queueApi.track).toHaveBeenCalledTimes(2);
 
     expect(screen.queryByRole("button", { name: "Add More Services" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Back to Salon" }));
+    await user.click(screen.getByRole("button", { name: "Back to Home" }));
     expect(await screen.findByText("Salon home")).toBeInTheDocument();
   });
 

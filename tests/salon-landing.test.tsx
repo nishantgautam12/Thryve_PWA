@@ -93,8 +93,8 @@ describe("salon landing availability", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("Open now")).toBeInTheDocument();
-    expect(screen.getByText("barber on duty").parentElement).toHaveTextContent("1");
+    expect(await screen.findByText("Open Now")).toBeInTheDocument();
+    expect(screen.getByText("Active barbers").parentElement).toHaveTextContent("1");
     expect(screen.getByRole("region", { name: "Barber availability" })).toHaveTextContent("Asha");
     expect(screen.getByRole("region", { name: "Barber availability" })).toHaveTextContent("Available");
     expect(screen.getByRole("region", { name: "Barber availability" })).toHaveTextContent("Dev");
@@ -192,21 +192,21 @@ describe("salon landing availability", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(screen.getByText("barber on duty").parentElement).toHaveTextContent("1");
+    expect(screen.getByText("Active barbers").parentElement).toHaveTextContent("1");
     expect(screen.getAllByText("Available")).toHaveLength(1);
     expect(screen.getAllByText("Offline")).toHaveLength(1);
-    expect(screen.getByText("Open now")).toBeInTheDocument();
+    expect(screen.getByText("Open Now")).toBeInTheDocument();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(screen.getByText("barbers on duty").parentElement).toHaveTextContent("2");
+    expect(screen.getByText("Active barbers").parentElement).toHaveTextContent("2");
     expect(screen.getAllByText("Available")).toHaveLength(2);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(screen.getByText("barber on duty").parentElement).toHaveTextContent("1");
+    expect(screen.getByText("Active barbers").parentElement).toHaveTextContent("1");
     expect(screen.getByText("Harkirat").closest("li")).toHaveTextContent("Offline");
     expect(screen.getByText("RajSingh Solanki").closest("li")).toHaveTextContent("Available");
   });

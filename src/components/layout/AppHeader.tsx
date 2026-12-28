@@ -5,13 +5,11 @@ import { ArrowLeftIcon, ThryveWordmark, TicketIcon } from "../icons/Icons";
 export function AppHeader({
   backTo,
   salonSlug,
-  title,
   action,
 }: {
   backTo?: string;
   /** Adds the My Queue shortcut, for screens without the bottom navigation. */
   salonSlug?: string;
-  title?: string;
   action?: ReactNode;
 }) {
   const navigate = useNavigate();
@@ -22,19 +20,19 @@ export function AppHeader({
         <div className="header-identity">
           {backTo ? (
             <button className="icon-button" type="button" aria-label="Back" onClick={() => navigate(backTo)}>
-              <ArrowLeftIcon size={20} />
+              <ArrowLeftIcon size={24} />
             </button>
           ) : null}
-          {title ? <span className="header-title">{title}</span> : <ThryveWordmark />}
+          <ThryveWordmark />
         </div>
         {salonSlug ? (
           <button
-            className="header-queue-link"
+            className="icon-button header-queue-link"
             type="button"
+            aria-label="My Queue"
             onClick={() => navigate(`/s/${encodeURIComponent(salonSlug)}/queue`)}
           >
-            <TicketIcon size={16} />
-            <span>My Queue</span>
+            <TicketIcon size={21} />
           </button>
         ) : null}
         {action}

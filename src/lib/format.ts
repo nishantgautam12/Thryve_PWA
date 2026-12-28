@@ -9,7 +9,7 @@ export function formatInr(amount: number) {
 }
 
 export function formatMinutes(minutes: number) {
-  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 60) return `${minutes} ${minutes === 1 ? "min" : "mins"}`;
   const rest = minutes % 60;
   return rest ? `${Math.floor(minutes / 60)} hr ${rest} min` : `${minutes / 60} hr`;
 }
@@ -22,7 +22,7 @@ export function formatWait(visit: Pick<TrackingVisit, "estimatedWait" | "waitEst
   if (!visit.waitEstimateAvailable) return null;
   const { minMinutes, maxMinutes } = visit.estimatedWait;
   if (maxMinutes <= 0) return "Any moment";
-  return minMinutes === maxMinutes ? `${minMinutes} min` : `${minMinutes}–${maxMinutes} min`;
+  return minMinutes === maxMinutes ? formatMinutes(minMinutes) : `${minMinutes}–${maxMinutes} mins`;
 }
 
 export function formatClock(value: string | undefined, timeZone?: string) {

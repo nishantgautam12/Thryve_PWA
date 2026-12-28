@@ -1,4 +1,6 @@
-/** Shown while the booking is being saved. The bulbs come on one after another. */
+import { TicketBadge } from "../brand/TicketBadge";
+
+/** Shown while the booking is being saved. */
 export function KineticLoader({
   title,
   subtitle,
@@ -9,17 +11,16 @@ export function KineticLoader({
   ariaLabel: string;
 }) {
   return (
-    <main className="feedback-page on-dark is-stage">
+    <main className="feedback-page">
       <div className="feedback-body reveal" role="status" aria-label={ariaLabel}>
-        <span className="bulb-loader" aria-hidden="true">
-          <i />
-          <i />
+        <TicketBadge />
+        <h1>{title}</h1>
+        <p>{subtitle}</p>
+        <span className="loading-dots" aria-hidden="true">
           <i />
           <i />
           <i />
         </span>
-        <h1>{title}</h1>
-        <p>{subtitle}</p>
       </div>
     </main>
   );

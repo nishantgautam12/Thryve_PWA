@@ -5,28 +5,31 @@ import { io } from "socket.io-client";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { BottomNav } from "../../../components/layout/BottomNav";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
-import { MirrorMark } from "../../../components/brand/Mirror";
+import { TicketBadge } from "../../../components/brand/TicketBadge";
 import { LoadErrorState } from "../../../components/feedback/FeedbackState";
 import { ServiceCompletedModal, type CompletedReceiptData } from "./ServiceCompletedModal";
 import { QueueAlertsCard } from "./QueueAlertsCard";
-import { LiveQueue } from "./QueuePass";
+import { QueueFigures } from "./QueuePass";
+import { QueueProgress } from "./QueueProgress";
 import { EASE_CALM, ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
+  HomeIcon,
   RefreshIcon,
   ShareIcon,
 } from "../../../components/icons/Icons";
 import { ApiError, API_BASE_URL } from "../../../lib/api/client";
 import { getCustomerMessage } from "../../../lib/api/customer-message";
-import { formatClock, formatInr } from "../../../lib/format";
+import { formatClock, formatInr, formatToken } from "../../../lib/format";
 import { useReconnect } from "../../../lib/useOnline";
-import { useThemeColor } from "../../../lib/useThemeColor";
+import { PHOTO_THEME_COLOR, useThemeColor } from "../../../lib/useThemeColor";
 import { MobileLookup, type MobileLookupResult } from "../../customer/components/MobileLookup";
 import { isActiveVisitStatus, type TrackingVisit } from "../../../types/api";
+import { salonApi } from "../../salon/api/salon.api";
 import { queueApi } from "../api/queue.api";
 import { getBookedName } from "../api/booked-name";
 import { getTrackingToken, removeTrackingToken, saveTrackingToken } from "../api/tracking-reference";
-import { getVisitGuidance, getVisitHeadline, getVisitState, STATE_COLOR } from "../visit-status";
+import { getVisitGuidance, getVisitHeadline, getVisitState } from "../visit-status";
 import { getInitials } from "../../../lib/media/salonMedia";
 import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
 import { triggerHaptic } from "../../../lib/haptics";
@@ -56,15 +59,17 @@ function TrackingSkeleton() {
   return (
     <main className="screen duo" aria-label="Loading queue status" aria-busy="true">
       <div className="stage on-dark" data-state="waiting">
-        <div className="stage-inner is-loading">
-          <div className="skeleton" style={{ height: 30, width: "56%" }} />
-          <div className="skeleton is-arch" />
-          <div className="skeleton" style={{ height: 64 }} />
+        <AppHeader />
+        <div className="stage-inner">
+          <div className="skeleton" style={{ height: 36, width: "52%" }} />
+          <div className="skeleton" style={{ height: 56, width: "40%" }} />
+          <div className="skeleton" style={{ height: 96 }} />
         </div>
       </div>
       <div className="duo-main">
-        <div className="wrap page-body">
-          <div className="skeleton" style={{ height: 150 }} />
+        <div className="wrap page-body paper">
+          <div className="skeleton" style={{ height: 72 }} />
+          <div className="skeleton" style={{ height: 88 }} />
         </div>
       </div>
     </main>
@@ -92,6 +97,23 @@ export function TrackingPage() {
   const [lookupMessage, setLookupMessage] = useState("");
   const [matchedToken, setMatchedToken] = useState<{ visitKey: string; token: string } | null>(null);
   const matchingToken = useRef(false);
+  const [salonPhoto, setSalonPhoto] = useState("");
+  const photoSlug = visit?.salon?.slug ?? salonSlug;
+  useEffect(() => {
+    if (!photoSlug) return;
+    let active = true;
+    salonApi
+      .get(photoSlug)
+      .then(({ salon }) => {
+        if (active) setSalonPhoto(salon.coverImageUrl || salon.galleryImages?.[0] || "");
+      })
+      .catch(() => {
+        // The photo is decoration; the queue reads the same without it.
+      });
+    return () => {
+      active = false;
+    };
+  }, [photoSlug]);
 
   useEffect(() => {
     let active = true;
@@ -275,7 +297,7 @@ export function TrackingPage() {
   }, [pollEvery]);
 
   useReconnect(() => setRefresh((value) => value + 1));
-  useThemeColor(visit && !queueNotFound ? STATE_COLOR[getVisitState(visit)] : null);
+  useThemeColor(visit && !queueNotFound ? PHOTO_THEME_COLOR : null);
 
   if (loading) return <TrackingSkeleton />;
 
@@ -288,10 +310,10 @@ export function TrackingPage() {
     };
     return (
       <main className="screen">
-        <AppHeader backTo={`/s/${salonSlug}`} title="My Queue" />
+        <AppHeader backTo={`/s/${salonSlug}`} />
         <div className="wrap page-body is-middle">
           <ScreenReveal className="empty-state">
-            <MirrorMark />
+            <TicketBadge />
             <h1>No active booking</h1>
             <p>You're not in the queue at this salon right now.</p>
             {lookupMessage ? (
@@ -357,6 +379,7 @@ export function TrackingPage() {
 
   const state = getVisitState(visit);
   const isLive = isActiveVisitStatus(visit.status);
+  const bookedName = getBookedName(visit.tokenNumber, visit.joinedAt);
   const timeZone = visit.salon?.timezone;
   const joinedAt = formatClock(visit.joinedAt, timeZone);
   const serviceStartedAt = formatClock(visit.serviceStartedAt, timeZone);
@@ -414,13 +437,14 @@ export function TrackingPage() {
 
   return (
     <main className="screen duo">
-      <section className={isLive && state !== "assigned" ? "stage on-dark" : "stage"} data-state={state} aria-label="Your place in the queue">
+      <section className="stage on-dark" data-state={state} aria-label="Your place in the queue">
+        {salonPhoto ? (
+          <img className="stage-photo" src={salonPhoto} alt="" onError={() => setSalonPhoto("")} />
+        ) : null}
         <AppHeader
-          backTo={visit.salon ? `/s/${visit.salon.slug}` : undefined}
-          title={visit.salon?.name ?? "My Queue"}
           action={
             <button
-              className="icon-button"
+              className="glass-pill"
               type="button"
               aria-label="Refresh status"
               disabled={refreshing}
@@ -429,31 +453,50 @@ export function TrackingPage() {
                 setRefresh((value) => value + 1);
               }}
             >
-              <RefreshIcon size={20} className={refreshing ? "is-spinning" : ""} />
+              <RefreshIcon size={18} className={refreshing ? "is-spinning" : ""} />
+              <span>Refresh</span>
             </button>
           }
         />
         <div className="stage-inner">
-          <div className="stage-message" aria-live="polite">
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={getVisitHeadline(visit)}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.22, ease: EASE_CALM }}
-              >
-                <p className="stage-headline">{getVisitHeadline(visit)}</p>
-                <p>{guidance}</p>
-              </motion.div>
-            </AnimatePresence>
+          <div className="live-token">
+            <div aria-live="polite">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.p
+                  key={getVisitHeadline(visit)}
+                  className="live-status"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22, ease: EASE_CALM }}
+                >
+                  <i aria-hidden="true" />
+                  <span>{getVisitHeadline(visit)}</span>
+                </motion.p>
+              </AnimatePresence>
+            </div>
+            <h1 className="tabular">
+              <span className="visually-hidden">Token </span>
+              {formatToken(visit.tokenNumber)}
+            </h1>
+            <p className="live-who">
+              {bookedName ? <span>{bookedName}</span> : null}
+              {visit.salon ? <span>{visit.salon.name}</span> : null}
+            </p>
           </div>
-          <LiveQueue visit={visit} name={getBookedName(visit.tokenNumber, visit.joinedAt)} />
+          {visit.status === "WAITING" ? (
+            <QueueFigures visit={visit} positionLabel="Your position" waitLabel="Estimated wait" />
+          ) : null}
+          {state === "waiting" ? null : (
+            <p className="live-guidance" aria-live="polite">{guidance}</p>
+          )}
         </div>
       </section>
 
       <div className="duo-main">
-        <div className="wrap page-body reveal">
+        <div className="wrap page-body paper reveal">
+          <QueueProgress visit={visit} />
+
           {error ? (
             <p className="notice-banner is-warn" role="status">
               We lost the live connection. Showing the last update{updatedAt ? ` from ${updatedAt}` : ""}.
@@ -491,7 +534,7 @@ export function TrackingPage() {
             </div>
           )}
 
-          {visit.assignedBarber && !isLive ? (
+          {visit.assignedBarber ? (
             <section className="panel barber-row" aria-label="Your barber">
               {visit.assignedBarber.profileImageUrl && !avatarFailed ? (
                 <img
@@ -506,10 +549,32 @@ export function TrackingPage() {
                 </span>
               )}
               <p>
-                <small>Your barber</small>
+                <small>{isLive ? "Assigned Barber" : "Your Barber"}</small>
                 <strong>{visit.assignedBarber.name || "Assigned"}</strong>
               </p>
             </section>
+          ) : null}
+
+          <QueueAlertsCard
+            visit={visit}
+            message={pushSetupMessage}
+            deepLink={trackingToken ? `/q/${encodeURIComponent(trackingToken)}` : salonSlug ? `/s/${salonSlug}/queue` : "/"}
+          />
+
+          {isLive && trackingUrl ? (
+            <button
+              className="outline-button full-width"
+              type="button"
+              onClick={() => void shareTrackingLink()}
+            >
+              <ShareIcon size={17} />
+              <span>Share Tracking Link</span>
+            </button>
+          ) : null}
+          {shareMessage ? (
+            <p className="quiet is-centered" role="status">
+              {shareMessage}
+            </p>
           ) : null}
 
           {visit.services.length > 0 ? (
@@ -545,28 +610,6 @@ export function TrackingPage() {
             </section>
           ) : null}
 
-          <QueueAlertsCard
-            visit={visit}
-            message={pushSetupMessage}
-            deepLink={trackingToken ? `/q/${encodeURIComponent(trackingToken)}` : salonSlug ? `/s/${salonSlug}/queue` : "/"}
-          />
-
-          {isLive && trackingUrl ? (
-            <button
-              className="secondary-button full-width"
-              type="button"
-              onClick={() => void shareTrackingLink()}
-            >
-              <ShareIcon size={17} />
-              <span>Share Tracking Link</span>
-            </button>
-          ) : null}
-          {shareMessage ? (
-            <p className="quiet is-centered" role="status">
-              {shareMessage}
-            </p>
-          ) : null}
-
           <p className="fine-print is-centered tabular">
             {[
               joinedAt ? `Joined ${joinedAt}` : "",
@@ -583,7 +626,8 @@ export function TrackingPage() {
               type="button"
               onClick={() => navigate(`/s/${visit.salon?.slug}`)}
             >
-              Back to Salon
+              <HomeIcon size={20} />
+              <span>Back to Home</span>
             </button>
           ) : null}
         </div>

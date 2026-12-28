@@ -22,43 +22,41 @@
 :root {
   color-scheme: light;
 
-  /* Oxblood leather, talc and warm bulb light: the materials of the room itself. */
-  --wine-950: #1f090f;
-  --wine-900: #2f0f19;
-  --wine-800: #451724;
-  --wine-700: #651f32;
-  --wine-600: #7d2a40;
-  --bulb: #ffc78f;
-  --bulb-strong: #f5a65b;
+  /* Lilac paper, deep violet ink, and the dusk tint laid over salon photos. */
+  --night: #2b2338;
+  --violet-900: #2c1a5c;
+  --violet-700: #4b2c7f;
+  --violet-600: #5b3796;
+  --violet-500: #7a55a9;
+  --lilac-300: #e3d8fa;
+  --lilac-200: #ede5fd;
+  --lilac-100: #f4eefd;
 
-  --ground: #f6f3f3;
+  --ground: #f9f6fe;
   --surface: #ffffff;
-  --sunken: #ece6e7;
-  --line: #e7dfe1;
-  --line-strong: #cbbec1;
-  --ink: #24131a;
-  --ink-2: #5b484e;
-  --ink-3: #75636a;
+  --sunken: var(--lilac-200);
+  --line: #ebe5f5;
+  --line-strong: #cfc6e2;
+  --ink: #17132b;
+  --ink-2: #4d4766;
+  --ink-3: #686280;
 
-  /* What a main button and a link use. Dark surfaces swap these, not the components. */
-  --action: var(--wine-700);
-  --action-hover: var(--wine-800);
-  --on-action: #ffffff;
-  --link: var(--wine-700);
-  --tint: #f7ebed;
+  --action: linear-gradient(100deg, var(--violet-500), var(--violet-700));
+  --link: var(--violet-600);
 
-  --ok: #23694a;
-  --ok-tint: #e3f0e9;
+  --ok: #17663f;
+  --ok-tint: #bff1d7;
   --warn: #7a4708;
   --warn-tint: #fcefdc;
-  --danger: #ab2a1e;
-  --danger-tint: #fbe9e6;
+  --danger: #c02636;
+  --danger-tint: #fdeaec;
 
   --font: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
   --radius: 14px;
-  --radius-lg: 22px;
-  --lift: 0 1px 2px rgb(47 15 25 / 5%), 0 10px 30px -12px rgb(47 15 25 / 16%);
+  --radius-lg: 18px;
+  --radius-sheet: 26px;
+  --lift: 0 1px 2px rgb(75 44 127 / 5%), 0 6px 20px -8px rgb(75 44 127 / 18%);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --gutter: 20px;
   --column: 600px;
@@ -68,19 +66,15 @@
   --safe-right: env(safe-area-inset-right, 0px);
 }
 
-/* Anything placed on a dark surface reads the same tokens with these values. */
+/* Anything placed over a salon photo reads the same tokens with these values. */
 .on-dark {
-  --surface: rgb(255 255 255 / 9%);
-  --sunken: rgb(255 255 255 / 12%);
-  --line: rgb(255 255 255 / 16%);
-  --line-strong: rgb(255 255 255 / 34%);
+  --surface: rgb(255 255 255 / 10%);
+  --sunken: rgb(255 255 255 / 16%);
+  --line: rgb(255 255 255 / 28%);
+  --line-strong: rgb(255 255 255 / 40%);
   --ink: #ffffff;
-  --ink-2: rgb(255 255 255 / 84%);
-  --ink-3: rgb(255 255 255 / 72%);
-  --action: var(--bulb);
-  --action-hover: #ffd6ac;
-  --on-action: var(--wine-900);
-  --link: var(--bulb);
-  --tint: rgb(255 255 255 / 14%);
+  --ink-2: rgb(255 255 255 / 88%);
+  --ink-3: rgb(255 255 255 / 76%);
+  --link: #ffffff;
   color: var(--ink);
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ApiError, isCustomerSessionVerified } from "../../../lib/api/client";
 import { getCustomerMessage } from "../../../lib/api/customer-message";
-import { formatClock, formatInr, formatMinutes } from "../../../lib/format";
+import { formatClock } from "../../../lib/format";
 import { salonApi } from "../api/salon.api";
 import { servicesApi } from "../../services/api/services.api";
 import { queueApi } from "../../queue/api/queue.api";
@@ -22,15 +22,20 @@ import { FeedbackState, LoadErrorState } from "../../../components/feedback/Feed
 import { ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
-  ChevronRightIcon,
+  CategoryFallbackIcon,
+  ChevronDownIcon,
+  ClockIcon,
   InfoCircleIcon,
   MailIcon,
   MapPinIcon,
+  MoreDotsIcon,
   PhoneIcon,
-  PlusIcon,
+  TicketIcon,
+  UserIcon,
+  UsersIcon,
 } from "../../../components/icons/Icons";
 import { getInitials } from "../../../lib/media/salonMedia";
-import { useThemeColor } from "../../../lib/useThemeColor";
+import { PHOTO_THEME_COLOR, useThemeColor } from "../../../lib/useThemeColor";
 import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
 import { triggerHaptic } from "../../../lib/haptics";
 import { savePushConsent } from "../../../lib/notifications/customer-push";
@@ -47,7 +52,8 @@ const WEEKDAYS = [
   "saturday",
   "sunday",
 ] as const;
-const SERVICES_SHOWN = 5;
+/** The fourth tile is always "More". */
+const CATEGORIES_SHOWN = 3;
 
 function formatTime(value: string) {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value);
@@ -75,26 +81,31 @@ function getOpeningLabel(nextOpeningAt: string, timeZone: string) {
   const day = (value: Date) =>
     new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", timeZone }).format(value);
   return day(date) === day(new Date())
-    ? `opens ${time}`
-    : `opens ${new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone }).format(date)} ${time}`;
+    ? `Opens ${time}`
+    : `Opens ${new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone }).format(date)} ${time}`;
 }
 
-function getStatusLabel(queue: QueueAvailability, salon: Salon) {
+/** The chip on the left of the status card and the detail on its right. */
+function getStatus(queue: QueueAvailability, salon: Salon): { label: string; detail: string } {
   switch (queue.status) {
     case "OPEN": {
       const { hours } = getToday(salon);
-      return hours && !hours.closed ? `Open until ${formatTime(hours.close)}` : "Open now";
+      return {
+        label: "Open Now",
+        detail: hours && !hours.closed ? `Closes at ${formatTime(hours.close)}` : "",
+      };
     }
     case "PAUSED":
-      return "Queue paused";
-    case "CLOSED": {
-      const opening = queue.nextOpeningAt ? getOpeningLabel(queue.nextOpeningAt, queue.timezone) : "";
-      return opening ? `Closed, ${opening}` : "Closed now";
-    }
+      return { label: "Queue paused", detail: "" };
+    case "CLOSED":
+      return {
+        label: "Closed now",
+        detail: queue.nextOpeningAt ? getOpeningLabel(queue.nextOpeningAt, queue.timezone) : "",
+      };
     case "INACTIVE":
-      return "Not taking bookings";
+      return { label: "Not taking bookings", detail: "" };
     case "NO_ACTIVE_BARBER":
-      return "No barber available";
+      return { label: "No barber available", detail: "" };
   }
 }
 
@@ -115,11 +126,10 @@ function getQueueStatusMessage(status: QueueAvailability["status"]) {
 
 /** How busy the floor feels, from people waiting per barber on duty. */
 function getMood({ waitingCount, activeBarbers }: QueueAvailability) {
-  if (waitingCount === 0) return { level: 1, label: "Nobody waiting" };
+  if (waitingCount === 0) return "Nobody waiting";
   const perBarber = waitingCount / Math.max(1, activeBarbers);
-  if (perBarber <= 1) return { level: 1, label: "Quiet right now" };
-  if (perBarber <= 2.5) return { level: 2, label: "Steady right now" };
-  return { level: 3, label: "Busy right now" };
+  if (perBarber <= 1) return "Quiet";
+  return perBarber <= 2.5 ? "Steady" : "Busy";
 }
 
 function SalonLandingSkeleton() {
@@ -133,10 +143,9 @@ function SalonLandingSkeleton() {
         </div>
       </div>
       <div className="duo-main">
-        <div className="wrap page-body landing-body is-lapped">
-          <div className="skeleton is-raised" style={{ height: 148 }} />
-          <div className="skeleton" style={{ height: 24, width: "34%" }} />
-          <div className="skeleton" style={{ height: 220 }} />
+        <div className="wrap page-body paper">
+          <div className="skeleton" style={{ height: 56 }} />
+          <div className="skeleton" style={{ height: 168 }} />
         </div>
       </div>
     </main>
@@ -354,7 +363,7 @@ export function SalonLanding() {
     };
   }, [salonSlug]);
 
-  useThemeColor(error ? null : "#1f090f");
+  useThemeColor(error ? null : PHOTO_THEME_COLOR);
 
   if (loading) return <SalonLandingSkeleton />;
   if (error) {
@@ -381,7 +390,10 @@ export function SalonLanding() {
   ]
     .filter(Boolean)
     .join(", ");
+  const area = [salon.address?.line2 || salon.address?.line1, salon.address?.city].filter(Boolean).join(", ");
   const today = getToday(salon);
+  const status = getStatus(queue, salon);
+  const categories = Array.from(new Set(services.map((service) => service.category.trim()).filter(Boolean)));
   const hasServices = services.length > 0;
   const activeVisit = trackedVisit && isActiveVisitStatus(trackedVisit.status) ? trackedVisit : null;
   const showsFigures = queue.status !== "CLOSED" && queue.status !== "INACTIVE";
@@ -389,12 +401,9 @@ export function SalonLanding() {
     new Set([...(salon.galleryImages ?? []), salon.coverImageUrl ?? ""].filter(Boolean)),
   );
 
-  function openService(id: string) {
+  function openCategory(category?: string) {
     triggerHaptic(6);
-    if (journey && !activeVisit && !journey.selectedIds.includes(id) && journey.selectedIds.length < 10) {
-      journey.setSelectedIds([...journey.selectedIds, id]);
-    }
-    navigate(`/s/${salonSlug}/services`);
+    navigate(`/s/${salonSlug}/services${category ? `?category=${encodeURIComponent(category)}` : ""}`);
   }
 
   const mood = queue.acceptingEntries ? getMood(queue) : null;
@@ -410,11 +419,13 @@ export function SalonLanding() {
           action={
             <button
               type="button"
-              className="icon-button is-glass"
+              className="glass-pill"
               aria-label="Salon hours and contact"
               onClick={() => setInfoSheetOpen(true)}
             >
-              <InfoCircleIcon size={21} />
+              <InfoCircleIcon size={18} />
+              <span>Info</span>
+              <ChevronDownIcon size={15} />
             </button>
           }
         />
@@ -428,50 +439,81 @@ export function SalonLanding() {
             />
           ) : null}
           <h1 className={salon.name.length > 26 ? "is-long" : ""}>{salon.name}</h1>
-          <p className={`salon-status ${queue.acceptingEntries ? "is-open" : ""}`}>
-            <i aria-hidden="true" />
-            <span>{getStatusLabel(queue, salon)}</span>
-          </p>
+          {area || address ? (
+            <button type="button" className="hero-address" onClick={() => setInfoSheetOpen(true)}>
+              <MapPinIcon size={18} />
+              <span>{area || address}</span>
+            </button>
+          ) : null}
+          {showsFigures && queue.availableBarbers > 0 ? (
+            <p className="hero-pill">
+              <UserIcon size={17} />
+              <span>
+                <b>{queue.availableBarbers}</b> {queue.availableBarbers === 1 ? "barber" : "barbers"} free now
+              </span>
+            </p>
+          ) : null}
         </ScreenReveal>
+        {hasServices ? (
+          <div className="category-tiles" role="group" aria-label="Browse services">
+            {categories.slice(0, CATEGORIES_SHOWN).map((category) => (
+              <button type="button" key={category} onClick={() => openCategory(category)}>
+                <CategoryFallbackIcon category={category} size={27} />
+                <span>{category}</span>
+              </button>
+            ))}
+            <button type="button" onClick={() => openCategory()}>
+              <MoreDotsIcon size={27} />
+              <span>More</span>
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <div className="duo-main">
-        <div className={`wrap page-body landing-body ${activeVisit || showsFigures ? "is-lapped" : ""}`}>
-          {activeVisit ? (
-            <ScreenReveal>
+        <div className="wrap page-body paper landing-body">
+          <ScreenReveal className="status-stack">
+            <p className="status-card" data-open={queue.acceptingEntries}>
+              <span className="status-chip">{status.label}</span>
+              {status.detail ? <span>{status.detail}</span> : null}
+            </p>
+            {activeVisit ? (
               <section aria-label="Your current booking">
                 <QueuePass
                   visit={activeVisit}
                   name={getBookedName(activeVisit.tokenNumber, activeVisit.joinedAt)}
                 />
               </section>
-            </ScreenReveal>
-          ) : showsFigures ? (
-            <ScreenReveal>
-              <section className="floor" aria-label="Current queue">
-                {mood ? (
-                  <div className="floor-mood">
-                    <h2>{mood.label}</h2>
-                    <span className="mood-meter" data-level={mood.level} aria-hidden="true">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  </div>
-                ) : null}
-                <dl>
+            ) : showsFigures ? (
+              <section aria-label="Current queue">
+                <dl className="stats-card">
+                  {mood ? (
+                    <div>
+                      <dt>
+                        <ClockIcon size={24} />
+                        Right now
+                      </dt>
+                      <dd>{mood}</dd>
+                    </div>
+                  ) : null}
                   <div>
-                    <dt>{queue.waitingCount === 1 ? "person waiting" : "people waiting"}</dt>
-                    <dd className="tabular">{queue.waitingCount}</dd>
-                  </div>
-                  <div>
-                    <dt>{queue.activeBarbers === 1 ? "barber on duty" : "barbers on duty"}</dt>
+                    <dt>
+                      <UsersIcon size={24} />
+                      Active barbers
+                    </dt>
                     <dd className="tabular">{queue.activeBarbers}</dd>
+                  </div>
+                  <div>
+                    <dt>
+                      <TicketIcon size={24} />
+                      Customers in queue
+                    </dt>
+                    <dd className="tabular">{queue.waitingCount}</dd>
                   </div>
                 </dl>
               </section>
-            </ScreenReveal>
-          ) : null}
+            ) : null}
+          </ScreenReveal>
 
           {trackingCheckError ? (
             <p className="notice-banner is-warn" role="alert">
@@ -490,38 +532,7 @@ export function SalonLanding() {
             <p className="notice-banner" role="status">{pushPromptMessage}</p>
           ) : null}
 
-          <section aria-labelledby="services-title">
-            <div className="section-heading">
-              <h2 id="services-title">Services</h2>
-              {services.length > SERVICES_SHOWN ? (
-                <button
-                  type="button"
-                  className="inline-link"
-                  onClick={() => navigate(`/s/${salonSlug}/services`)}
-                >
-                  See all {services.length}
-                </button>
-              ) : null}
-            </div>
-            {hasServices ? (
-              <ul className="panel price-list">
-                {services.slice(0, SERVICES_SHOWN).map((service) => (
-                  <li key={service.id}>
-                    <button type="button" className="price-row" onClick={() => openService(service.id)}>
-                      <span className="row-copy">
-                        <strong>{service.name}</strong>
-                        <small className="tabular">{formatMinutes(service.estimatedDuration)}</small>
-                      </span>
-                      <span className="price tabular">{formatInr(service.price)}</span>
-                      {activeVisit ? <ChevronRightIcon size={18} /> : <PlusIcon size={18} />}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="quiet">This salon hasn't added its services yet.</p>
-            )}
-          </section>
+          {hasServices ? null : <p className="quiet">This salon hasn't added its services yet.</p>}
 
           {salon.barbers.length > 0 ? (
             <section aria-label="Barber availability">
@@ -558,13 +569,6 @@ export function SalonLanding() {
             </section>
           ) : null}
 
-          {address ? (
-            <button type="button" className="address-row" onClick={() => setInfoSheetOpen(true)}>
-              <MapPinIcon size={20} />
-              <span>{address}</span>
-              <ChevronRightIcon size={18} />
-            </button>
-          ) : null}
         </div>
 
         <div className="dock has-nav">
@@ -594,7 +598,7 @@ export function SalonLanding() {
                     : !hasServices
                       ? "No services available"
                       : queue.acceptingEntries
-                        ? "Join the queue"
+                        ? "Book Your Turn"
                         : "Browse services"}
               </span>
               <ArrowRightIcon size={18} />

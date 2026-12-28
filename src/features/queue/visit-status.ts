@@ -11,16 +11,6 @@ export const STATUS_LABEL: Record<TrackingVisit["status"], string> = {
   SKIPPED: "Skipped",
 };
 
-/** The top colour of My Queue in each state, for the browser chrome. Mirrors .stage in global.css. */
-export const STATE_COLOR: Record<VisitState, string> = {
-  waiting: "#1f090f",
-  next: "#451724",
-  assigned: "#ffc78f",
-  service: "#1f090f",
-  completed: "#ece6e7",
-  skipped: "#ece6e7",
-};
-
 export function getVisitState({ status, customersAhead }: VisitFacts): VisitState {
   switch (status) {
     case "WAITING":
