@@ -8,6 +8,7 @@ import { DetailsPage } from "../../features/customer/components/DetailsPage";
 import { ConfirmationPage } from "../../features/queue/components/ConfirmationPage";
 import { TrackingPage } from "../../features/queue/components/TrackingPage";
 import { HistoryPage } from "../../features/history/components/HistoryPage";
+import { OfflineBanner } from "../../components/feedback/OfflineBanner";
 import { FeedbackState } from "../../components/feedback/FeedbackState";
 import { listenForForegroundPush } from "../../lib/notifications/customer-push";
 
@@ -45,6 +46,7 @@ export function AppRouter() {
     <MotionConfig reducedMotion="user">
       <BrowserRouter>
         <ForegroundPushListener />
+        <OfflineBanner />
         <Routes>
           <Route
             path="/"

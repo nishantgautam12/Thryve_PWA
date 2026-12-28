@@ -1,33 +1,20 @@
-import { CheckIcon } from "../icons/Icons";
+const STEPS = ["services", "details", "ticket"] as const;
 
-const STEPS = [
-  { key: "services", label: "Services" },
-  { key: "details", label: "Details" },
-  { key: "ticket", label: "Queue Pass" },
-] as const;
-
-export function JourneySteps({ current }: { current: "services" | "details" | "ticket" }) {
-  const currentIndex = STEPS.findIndex((step) => step.key === current);
-
+export function JourneySteps({ current }: { current: (typeof STEPS)[number] }) {
+  const currentIndex = STEPS.indexOf(current);
   return (
-    <nav className="journey-steps" aria-label="Booking progress">
-      {STEPS.map((step, index) => {
-        const isComplete = index < currentIndex;
-        const isCurrent = index === currentIndex;
-        return (
-          <div
-            key={step.key}
-            className={`journey-step ${isComplete ? "is-complete" : ""} ${isCurrent ? "is-current" : ""}`}
-            aria-current={isCurrent ? "step" : undefined}
-          >
-            <span className="journey-step-dot" aria-hidden="true">
-              {isComplete ? <CheckIcon size={11} /> : index + 1}
-            </span>
-            <span className="journey-step-label">{step.label}</span>
-            {index < STEPS.length - 1 ? <span className="journey-step-line" aria-hidden="true" /> : null}
-          </div>
-        );
-      })}
-    </nav>
+    <div
+      className="journey-steps"
+      role="progressbar"
+      aria-label="Booking progress"
+      aria-valuemin={1}
+      aria-valuemax={STEPS.length}
+      aria-valuenow={currentIndex + 1}
+      aria-valuetext={`Step ${currentIndex + 1} of ${STEPS.length}`}
+    >
+      {STEPS.map((step, index) => (
+        <span key={step} className={index <= currentIndex ? "is-done" : ""} />
+      ))}
+    </div>
   );
 }

@@ -93,8 +93,8 @@ describe("salon landing availability", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("1 ready now")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Current salon status" })).toHaveTextContent("1");
+    expect(await screen.findByText("Open now")).toBeInTheDocument();
+    expect(screen.getByText("barber on duty").parentElement).toHaveTextContent("1");
     expect(screen.getByRole("region", { name: "Barber availability" })).toHaveTextContent("Asha");
     expect(screen.getByRole("region", { name: "Barber availability" })).toHaveTextContent("Available");
     expect(screen.getByRole("region", { name: "Barber availability" })).toHaveTextContent("Dev");
@@ -192,23 +192,23 @@ describe("salon landing availability", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(screen.getByText("1 ready now")).toBeInTheDocument();
+    expect(screen.getByText("barber on duty").parentElement).toHaveTextContent("1");
     expect(screen.getAllByText("Available")).toHaveLength(1);
     expect(screen.getAllByText("Offline")).toHaveLength(1);
-    expect(screen.getByText("Taking walk-ins")).toBeInTheDocument();
+    expect(screen.getByText("Open now")).toBeInTheDocument();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(screen.getByText("2 ready now")).toBeInTheDocument();
+    expect(screen.getByText("barbers on duty").parentElement).toHaveTextContent("2");
     expect(screen.getAllByText("Available")).toHaveLength(2);
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
-    expect(screen.getByText("1 ready now")).toBeInTheDocument();
-    expect(screen.getByText("Harkirat").closest("article")).toHaveTextContent("Offline");
-    expect(screen.getByText("RajSingh Solanki").closest("article")).toHaveTextContent("Available");
+    expect(screen.getByText("barber on duty").parentElement).toHaveTextContent("1");
+    expect(screen.getByText("Harkirat").closest("li")).toHaveTextContent("Offline");
+    expect(screen.getByText("RajSingh Solanki").closest("li")).toHaveTextContent("Available");
   });
 
   it("retrieves the active visit from the customer session and replaces booking with My Queue", async () => {
@@ -264,9 +264,9 @@ describe("salon landing availability", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("You're already in the queue")).toBeInTheDocument();
-    expect(screen.getByText("Position #2")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "My Queue · #2" })).toBeInTheDocument();
+    const pass = await screen.findByRole("region", { name: "Your current booking" });
+    expect(pass).toHaveTextContent("#12");
+    expect(pass).toHaveTextContent("Position2");
     expect(screen.getByRole("button", { name: "View My Queue" })).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "View My Queue" }));
     expect(await screen.findByText("Restored queue route")).toBeInTheDocument();
@@ -304,7 +304,7 @@ describe("salon landing availability", () => {
     );
 
     await screen.findByRole("heading", { name: "Test Salon" });
-    await userEvent.setup().click(screen.getByRole("button", { name: "My Queue" }));
+    await userEvent.setup().click(screen.getByRole("link", { name: "My Queue" }));
     expect(await screen.findByText("Customer queue page")).toBeInTheDocument();
   });
 });

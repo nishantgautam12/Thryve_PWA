@@ -4,11 +4,14 @@ import {
   playThryveNotificationSound,
   setNotificationSoundEnabled,
 } from "../../../lib/sound";
+import { formatToken, formatWait } from "../../../lib/format";
+import { isIosBrowserTab } from "../../../lib/platform";
 import type { TrackingVisit } from "../../../types/api";
 
 interface QueueAlertsCardProps {
   visit: TrackingVisit;
   deepLink: string;
+  message?: string;
 }
 
 function getPermissionState(): NotificationPermission | "unsupported" {
@@ -16,13 +19,14 @@ function getPermissionState(): NotificationPermission | "unsupported" {
   return window.Notification.permission;
 }
 
-export function QueueAlertsCard({ visit, deepLink }: QueueAlertsCardProps) {
+export function QueueAlertsCard({ visit, deepLink, message }: QueueAlertsCardProps) {
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">(getPermissionState);
   const [soundOn, setSoundOn] = useState(() => isNotificationSoundEnabled());
   const lastSigRef = useRef<string>("");
 
   const isTerminal = visit.status === "COMPLETED" || visit.status === "SKIPPED";
-  const formattedToken = `#T-${String(visit.tokenNumber).padStart(3, "0")}`;
+  const formattedToken = formatToken(visit.tokenNumber);
+  const waitText = formatWait(visit) ?? "";
   const visitKey = `${visit.salon?.name ?? "salon"}-${visit.tokenNumber}`;
 
   // Update the single tagged browser notification whenever status / customersAhead changes.
@@ -30,10 +34,7 @@ export function QueueAlertsCard({ visit, deepLink }: QueueAlertsCardProps) {
   useEffect(() => {
     if (permission !== "granted") return;
     const ahead = visit.customersAhead ?? -1;
-    const wait = visit.waitEstimateAvailable
-      ? `${visit.estimatedWait.minMinutes}-${visit.estimatedWait.maxMinutes}`
-      : "na";
-    const sig = `${visitKey}:${visit.status}:${ahead}:${wait}`;
+    const sig = `${visitKey}:${visit.status}:${ahead}:${waitText}`;
     if (lastSigRef.current === sig) return;
     const isFirst = lastSigRef.current === "";
     lastSigRef.current = sig;
@@ -41,18 +42,18 @@ export function QueueAlertsCard({ visit, deepLink }: QueueAlertsCardProps) {
     const title = isTerminal
       ? visit.status === "COMPLETED"
         ? `Service Complete — ${visit.salon?.name ?? "Thryve"}`
-        : `Booking Skipped — ${visit.salon?.name ?? "Thryve"}`
+        : `Turn missed — ${visit.salon?.name ?? "Thryve"}`
       : "Thryve — Live Queue";
 
     const body = isTerminal
       ? visit.status === "COMPLETED"
         ? `Token ${formattedToken} is finished. Tap to view receipt.`
-        : `Token ${formattedToken} was marked as a no-show.`
+        : `Token ${formattedToken} was marked as absent. Please speak to the salon desk.`
       : visit.status === "IN_PROGRESS"
         ? `Token ${formattedToken} is now in service.`
         : visit.status === "ASSIGNED"
           ? `Token ${formattedToken} — it's your turn! Please head to the chair.`
-          : `${formattedToken} · ${ahead >= 0 ? `${ahead} ahead` : "In queue"}${visit.waitEstimateAvailable ? ` · Est. ${visit.estimatedWait.minMinutes}–${visit.estimatedWait.maxMinutes} min` : ""}`;
+          : `${formattedToken} · ${ahead >= 0 ? `${ahead} ahead` : "In queue"}${waitText ? ` · Est. ${waitText}` : ""}`;
 
     if (!isFirst && soundOn) {
       playThryveNotificationSound(false);
@@ -83,9 +84,7 @@ export function QueueAlertsCard({ visit, deepLink }: QueueAlertsCardProps) {
     visit.tokenNumber,
     visit.status,
     visit.customersAhead,
-    visit.waitEstimateAvailable,
-    visit.estimatedWait.minMinutes,
-    visit.estimatedWait.maxMinutes,
+    waitText,
     visit.salon?.name,
     formattedToken,
     deepLink,
@@ -114,33 +113,36 @@ export function QueueAlertsCard({ visit, deepLink }: QueueAlertsCardProps) {
     if (next) playThryveNotificationSound(true);
   }
 
+  // Once service starts there is no turn left to wait for, so the controls go away.
+  if (isTerminal || visit.status === "IN_PROGRESS") return null;
+
+  const hint =
+    message ||
+    (permission === "granted"
+      ? "We'll alert you as your turn approaches."
+      : permission === "denied"
+        ? "Notifications are blocked in your browser settings."
+        : permission === "unsupported"
+          ? isIosBrowserTab()
+            ? "On iPhone, tap Share, then Add to Home Screen to get alerts."
+            : "Keep this page open to follow your turn."
+          : "Get a nudge as your turn approaches.");
+
   return (
-    <section className="queue-alerts-card" aria-label="Live queue alerts">
-      <div className="queue-alerts-copy">
-        <strong>Live turn alerts</strong>
-        <p>
-          {permission === "granted"
-            ? "Browser alerts are on. Dismissing a notification never cancels your booking."
-            : permission === "denied"
-              ? "Browser alerts are blocked in settings. Your live queue still updates here."
-              : permission === "unsupported"
-                ? "Browser alerts aren’t supported here. Keep this page open for live updates."
-                : "Get notified as your turn approaches. You can stay in queue either way."}
-        </p>
-      </div>
-      <div className="queue-alerts-actions">
-        {permission === "default" ? (
-          <button type="button" className="queue-alert-btn is-primary" onClick={() => void requestAlerts()}>
-            Enable alerts
-          </button>
-        ) : null}
-        <button type="button" className="queue-alert-btn" onClick={toggleSound}>
-          {soundOn ? "Sound on" : "Muted"}
+    <section className="alerts-row" aria-label="Turn alerts">
+      <p>
+        <strong>Turn alerts</strong>
+        <small role={message ? "status" : undefined}>{hint}</small>
+      </p>
+      {permission === "default" ? (
+        <button type="button" className="inline-link" onClick={() => void requestAlerts()}>
+          Turn on
         </button>
-        <button type="button" className="queue-alert-btn" onClick={() => playThryveNotificationSound(true)}>
-          Test
+      ) : (
+        <button type="button" className="inline-link" aria-pressed={soundOn} onClick={toggleSound}>
+          {soundOn ? "Sound on" : "Sound off"}
         </button>
-      </div>
+      )}
     </section>
   );
 }

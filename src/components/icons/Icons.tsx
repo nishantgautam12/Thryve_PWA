@@ -343,30 +343,22 @@ export function StarIcon({ filled = false, ...props }: IconProps & { filled?: bo
   );
 }
 
+/** Three empty places in a line: nobody is waiting under this customer's name. */
 export function EmptyQueueIllustration() {
   return (
-    <svg width="108" height="88" viewBox="0 0 108 88" fill="none" aria-hidden="true">
-      <rect
-        x="18"
-        y="16"
-        width="72"
-        height="52"
-        rx="14"
-        fill="var(--surface-elevated)"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M36 16v52"
-        stroke="var(--border-strong)"
-        strokeWidth="1.5"
-        strokeDasharray="4 4"
-      />
-      <circle cx="18" cy="42" r="5" fill="var(--bg-canvas)" stroke="var(--border-strong)" strokeWidth="1.5" />
-      <circle cx="90" cy="42" r="5" fill="var(--bg-canvas)" stroke="var(--border-strong)" strokeWidth="1.5" />
-      <rect x="46" y="30" width="28" height="6" rx="3" fill="var(--bg-subtle)" />
-      <rect x="46" y="42" width="20" height="5" rx="2.5" fill="var(--accent-primary-soft)" />
-      <circle cx="27" cy="42" r="2.5" fill="var(--accent-primary)" opacity="0.5" />
+    <svg width="132" height="44" viewBox="0 0 132 44" fill="none" aria-hidden="true">
+      {[22, 66, 110].map((x, index) => (
+        <circle
+          key={x}
+          cx={x}
+          cy="22"
+          r="18"
+          fill={index === 1 ? "var(--brand-tint)" : "none"}
+          stroke={index === 1 ? "var(--brand)" : "var(--line-strong)"}
+          strokeWidth="2"
+          strokeDasharray={index === 1 ? undefined : "4 5"}
+        />
+      ))}
     </svg>
   );
 }

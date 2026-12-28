@@ -1,29 +1,21 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { JourneySteps } from "../../../components/layout/JourneySteps";
-import { ScreenReveal } from "../../../components/motion/MotionPrimitives";
-import {
-  ArrowRightIcon,
-  CheckIcon,
-  InfoCircleIcon,
-  MessageCircleIcon,
-  NoteIcon,
-  PhoneIcon,
-  UserIcon,
-} from "../../../components/icons/Icons";
+import { ArrowRightIcon, CheckIcon } from "../../../components/icons/Icons";
 import { useJourney } from "../../../app/providers/JourneyProvider";
 import { servicesApi } from "../../services/api/services.api";
 import { isActiveVisitStatus, type QueueAvailability, type SalonService } from "../../../types/api";
 import { ApiError } from "../../../lib/api/client";
+import { getCustomerMessage } from "../../../lib/api/customer-message";
+import { formatInr, formatMinutes } from "../../../lib/format";
 import { normalizeIndianMobile } from "../../../lib/phone";
 import { salonApi } from "../../salon/api/salon.api";
 import { queueApi } from "../../queue/api/queue.api";
 import { triggerHaptic } from "../../../lib/haptics";
+import { useReconnect } from "../../../lib/useOnline";
 import {
   getPushAvailability,
-  getPushAvailabilityMessage,
   requestPushPermission,
   savePushConsent,
 } from "../../../lib/notifications/customer-push";
@@ -33,7 +25,7 @@ type FieldErrors = { name?: string; phone?: string };
 function getQueueStatusMessage(availability: QueueAvailability) {
   switch (availability.status) {
     case "PAUSED":
-      return "Queue temporarily paused. The salon is not accepting new entries right now.";
+      return "Queue temporarily paused. The salon isn't taking new customers right now.";
     case "CLOSED": {
       if (!availability.nextOpeningAt) return "The salon is closed right now. Please check back later.";
       try {
@@ -51,9 +43,9 @@ function getQueueStatusMessage(availability: QueueAvailability) {
       }
     }
     case "INACTIVE":
-      return "This salon is inactive and cannot accept queue entries.";
+      return "This salon isn't taking bookings at the moment.";
     case "NO_ACTIVE_BARBER":
-      return "No barber is currently available to take queue entries.";
+      return "No barber is currently available. Please check back shortly.";
     case "OPEN":
       return "";
   }
@@ -97,6 +89,15 @@ export function DetailsPage() {
   const [pushPermissionPending, setPushPermissionPending] = useState(false);
   const [pushConsentMessage, setPushConsentMessage] = useState("");
   const pushAvailability = getPushAvailability();
+  const nameInput = useRef<HTMLInputElement>(null);
+  const phoneInput = useRef<HTMLInputElement>(null);
+
+  function reload() {
+    setExistingQueueError("");
+    setExistingQueueRefresh((value) => value + 1);
+    setRefresh((value) => value + 1);
+  }
+  useReconnect(reload);
 
   useEffect(() => {
     let active = true;
@@ -111,9 +112,7 @@ export function DetailsPage() {
       .catch((caught) => {
         if (!active) return;
         setExistingQueueError(
-          caught instanceof ApiError
-            ? `Unable to check your current queue entry: ${caught.message}`
-            : "Unable to check your current queue entry. Retry before continuing.",
+          getCustomerMessage(caught, "We couldn't check whether you already have a booking here."),
         );
       })
       .finally(() => {
@@ -228,6 +227,7 @@ export function DetailsPage() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       triggerHaptic([12, 24, 12]);
+      (nextErrors.name ? nameInput : phoneInput).current?.focus();
       return;
     }
 
@@ -251,304 +251,234 @@ export function DetailsPage() {
     selectedServices.length !== journey.selectedIds.length ||
     !selectedServices.length;
 
+  const loadError = existingQueueError
+    ? existingQueueError
+    : servicesError || queueError
+      ? getCustomerMessage(servicesError ?? queueError, "We couldn't load the latest details. Please try again.")
+      : "";
+  const servicesMissing =
+    !servicesLoading && !servicesError && selectedServices.length !== journey.selectedIds.length;
+  const nothingSelected = journey.selectedIds.length === 0;
+  const checking = servicesLoading || queueLoading || existingQueueCheck;
+
   return (
     <main className="screen details-screen">
-      <div className="phone-shell details-shell has-sticky-action">
-        <AppHeader
-          backTo={`/s/${salonSlug}/services`}
-          salonSlug={salonSlug}
-          title="Your Details"
-        />
+      <AppHeader backTo={`/s/${salonSlug}/services`} salonSlug={salonSlug} title="Your details" />
 
-        <form className="details-form" onSubmit={submit} noValidate>
-          <div className="page-body details-body">
-            <JourneySteps current="details" />
+      <form className="screen-form" onSubmit={submit} noValidate>
+        <div className="wrap page-body reveal">
+          <JourneySteps current="details" />
+          <h1 className="page-title">Who's joining the queue?</h1>
 
-            <ScreenReveal className="page-heading">
-              <h1>Your Details</h1>
-              <p>We'll use this to manage your queue.</p>
-            </ScreenReveal>
+          {loadError ? (
+            <p className="notice-banner is-error" role="alert">
+              <span>{loadError}</span>
+              <button type="button" onClick={reload}>
+                Retry
+              </button>
+            </p>
+          ) : null}
+          {queueAvailability && !queueAvailability.acceptingEntries ? (
+            <p role="status" className="notice-banner is-warn">
+              {getQueueStatusMessage(queueAvailability)}
+            </p>
+          ) : null}
 
-            {selectedServices.length > 0 ? (
-              <ScreenReveal delay={0.04}>
-                <section className="selection-review" aria-label="Your Selection">
-                  <div className="selection-review-head">
-                    <div>
-                      <h2>Your Selection</h2>
-                      <span className="tabular">
-                        {selectedServices.length} service{selectedServices.length === 1 ? "" : "s"} ·{" "}
-                        {selectedDuration} mins
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="inline-link"
-                      onClick={() => navigate(`/s/${salonSlug}/services`)}
-                    >
-                      Edit
-                    </button>
-                  </div>
-                  <div className="selection-review-items">
-                    {selectedServices.map((service) => (
-                      <div className="review-service" key={service.id}>
-                        <span>{service.name}</span>
-                        <strong className="tabular">₹{service.price}</strong>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="review-total">
-                    <span>Estimated total</span>
-                    <strong className="tabular">₹{selectedTotal}</strong>
-                  </div>
-                </section>
-              </ScreenReveal>
-            ) : null}
-
-            {existingQueueCheck ? (
-              <p className="notice-banner">Checking your current queue entry…</p>
-            ) : null}
-            {existingQueueError ? (
-              <p className="notice-banner is-error" role="alert">
-                <span>{existingQueueError}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExistingQueueError("");
-                    setExistingQueueRefresh((v) => v + 1);
+          <div className="form-stack">
+            <label className="field-group">
+              <span className="field-label">Full name</span>
+              <div className={`input-wrap ${errors.name ? "error" : ""}`}>
+                <input
+                  ref={nameInput}
+                  value={name}
+                  onChange={(event) => {
+                    updateCustomerDetails({ customerName: event.target.value });
+                    if (errors.name) setErrors((current) => ({ ...current, name: undefined }));
                   }}
-                >
-                  Retry
-                </button>
-              </p>
-            ) : null}
-            {queueLoading ? (
-              <p className="notice-banner">
-                Checking whether the salon is accepting queue entries…
-              </p>
-            ) : null}
-            {queueError ? (
-              <p role="alert" className="notice-banner is-error">
-                <span>{queueError.message}</span>
-                <button type="button" onClick={() => setRefresh((v) => v + 1)}>
-                  Retry
-                </button>
-              </p>
-            ) : null}
-            {queueAvailability && !queueAvailability.acceptingEntries ? (
-              <p role="status" className="notice-banner is-warn">
-                {getQueueStatusMessage(queueAvailability)}
-              </p>
-            ) : null}
+                  placeholder="Enter your name"
+                  autoComplete="name"
+                  autoCapitalize="words"
+                  enterKeyHint="next"
+                  maxLength={121}
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? "name-error" : undefined}
+                />
+              </div>
+              {errors.name ? (
+                <small className="field-error" id="name-error" role="alert">
+                  {errors.name}
+                </small>
+              ) : null}
+            </label>
 
-            <ScreenReveal delay={0.07} className="form-stack">
-              <label className="field-group">
-                <span className="field-label">
-                  Full Name <b>*</b>
-                </span>
-                <div className={`input-wrap ${errors.name ? "error" : name.trim() ? "valid" : ""}`}>
-                  <span className="input-icon" aria-hidden="true">
-                    <UserIcon size={17} />
-                  </span>
-                  <input
-                    value={name}
-                    onChange={(event) => {
-                      updateCustomerDetails({ customerName: event.target.value });
-                      if (errors.name) setErrors((current) => ({ ...current, name: undefined }));
-                    }}
-                    placeholder="Enter your name"
-                    autoComplete="name"
-                    maxLength={121}
-                    aria-invalid={Boolean(errors.name)}
-                    aria-describedby={errors.name ? "name-error" : undefined}
-                  />
-                  {name.trim() && !errors.name ? (
-                    <span className="input-valid-badge" aria-hidden="true">
-                      <CheckIcon size={13} />
-                    </span>
-                  ) : null}
-                </div>
-                {errors.name ? (
-                  <small className="field-error" id="name-error" role="alert">
-                    {errors.name}
-                  </small>
+            <label className="field-group">
+              <span className="field-label">Mobile number</span>
+              <div className={`input-wrap ${errors.phone ? "error" : ""}`}>
+                <input
+                  ref={phoneInput}
+                  value={phone}
+                  onChange={(event) => {
+                    updateCustomerDetails({ phone: event.target.value });
+                    if (errors.phone) setErrors((current) => ({ ...current, phone: undefined }));
+                  }}
+                  placeholder="+91 98200 00000"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  enterKeyHint="done"
+                  maxLength={24}
+                  aria-invalid={Boolean(errors.phone)}
+                  aria-describedby={errors.phone ? "phone-error" : "phone-hint"}
+                />
+                {normalizeIndianMobile(phone) && !errors.phone ? (
+                  <CheckIcon className="input-valid" size={18} strokeWidth={2.4} />
                 ) : null}
-              </label>
+              </div>
+              {errors.phone ? (
+                <small className="field-error" id="phone-error" role="alert">
+                  {errors.phone}
+                </small>
+              ) : (
+                <small className="field-hint" id="phone-hint">
+                  Lets you find your place in the queue from any phone.
+                </small>
+              )}
+            </label>
+          </div>
 
-              <label className="field-group">
-                <span className="field-label">
-                  Mobile Number <b>*</b>
-                </span>
-                <div
-                  className={`input-wrap ${
-                    errors.phone ? "error" : normalizeIndianMobile(phone) ? "valid" : ""
-                  }`}
-                >
-                  <span className="input-icon" aria-hidden="true">
-                    <PhoneIcon size={17} />
-                  </span>
-                  <input
-                    value={phone}
-                    onChange={(event) => {
-                      updateCustomerDetails({ phone: event.target.value });
-                      if (errors.phone) setErrors((current) => ({ ...current, phone: undefined }));
-                    }}
-                    placeholder="+91 98200 00000"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    maxLength={24}
-                    aria-invalid={Boolean(errors.phone)}
-                    aria-describedby={errors.phone ? "phone-error" : undefined}
-                  />
-                  {normalizeIndianMobile(phone) && !errors.phone ? (
-                    <span className="input-valid-badge" aria-hidden="true">
-                      <CheckIcon size={13} />
-                    </span>
-                  ) : null}
-                </div>
-                {errors.phone ? (
-                  <small className="field-error" id="phone-error" role="alert">
-                    {errors.phone}
-                  </small>
+          <section aria-label="Your Selection">
+            <div className="section-heading">
+              <h2>Your services</h2>
+              {nothingSelected ? null : <button
+                type="button"
+                className="inline-link"
+                onClick={() => navigate(`/s/${salonSlug}/services`)}
+              >
+                Edit
+              </button>}
+            </div>
+            {nothingSelected ? (
+              <p className="quiet">Choose at least one service to join the queue.</p>
+            ) : servicesLoading ? (
+              <div className="skeleton" style={{ height: 88 }} />
+            ) : (
+              <>
+                {servicesMissing ? (
+                  <p className="notice-banner is-warn" role="alert">
+                    Some services you picked are no longer offered. Tap Edit to update your selection.
+                  </p>
                 ) : null}
-              </label>
+                <ul className="line-items">
+                  {selectedServices.map((service) => (
+                    <li key={service.id}>
+                      <span>{service.name}</span>
+                      <strong className="tabular">{formatInr(service.price)}</strong>
+                    </li>
+                  ))}
+                </ul>
+                <p className="line-total">
+                  <span className="tabular">Total, about {formatMinutes(selectedDuration)}</span>
+                  <strong className="tabular">{formatInr(selectedTotal)}</strong>
+                </p>
+              </>
+            )}
+          </section>
 
-              <label className="whatsapp-switch-row" htmlFor="whatsapp-consent">
-                <span className="whatsapp-switch-copy">
-                  <span className="whatsapp-mark" aria-hidden="true">
-                    <MessageCircleIcon size={16} />
-                  </span>
+          <details className="more-options">
+            <summary>Add a note or alert preferences</summary>
+            <div className="form-stack">
+              <label className="field-group">
+                <span className="field-label">Note for the salon</span>
+                <textarea
+                  value={notes}
+                  onChange={(event) => updateCustomerDetails({ notes: event.target.value })}
+                  placeholder="For example, a preferred barber or style"
+                  maxLength={500}
+                  rows={3}
+                />
+              </label>
+              {pushAvailability === "available" ? (
+                <label className="switch-row">
                   <span>
-                    <strong className="whatsapp-consent-text">Save queue contact preference</strong>
-                    <small className="whatsapp-consent-sub">
-                      Automated WhatsApp alerts aren’t active. Share your tracking link free on WhatsApp after joining.
-                    </small>
+                    <strong>Turn alerts</strong>
+                    <small>Notify me on this device as my turn approaches</small>
                   </span>
-                </span>
-                <span className="switch-control">
                   <input
                     type="checkbox"
-                    className="whatsapp-switch-input"
-                    checked={journey.whatsappConsent}
-                    onChange={(event) => {
+                    role="switch"
+                    checked={journey.webPushConsent}
+                    disabled={pushPermissionPending}
+                    onChange={async (event) => {
                       triggerHaptic(6);
-                      journey.setWhatsappConsent(event.target.checked);
+                      if (!event.target.checked) {
+                        journey.setWebPushConsent(false);
+                        savePushConsent(salonSlug, false);
+                        setPushConsentMessage("");
+                        return;
+                      }
+                      setPushPermissionPending(true);
+                      try {
+                        const result = await requestPushPermission();
+                        journey.setWebPushConsent(result.granted);
+                        savePushConsent(salonSlug, result.granted);
+                        setPushConsentMessage(result.message ?? "");
+                      } catch {
+                        journey.setWebPushConsent(false);
+                        savePushConsent(salonSlug, false);
+                        setPushConsentMessage(
+                          "Alerts couldn't be turned on. You can still follow your turn in My Queue.",
+                        );
+                      } finally {
+                        setPushPermissionPending(false);
+                      }
                     }}
-                    id="whatsapp-consent"
                   />
-                  <span className="switch-track" aria-hidden="true">
-                    <span className="switch-thumb" />
-                  </span>
-                </span>
-              </label>
-
-              {pushAvailability === "available" ? (
-                <label className="whatsapp-switch-row" htmlFor="webpush-consent">
-                  <span className="whatsapp-switch-copy">
-                    <span className="whatsapp-mark" aria-hidden="true">
-                      <InfoCircleIcon size={16} />
-                    </span>
-                    <span>
-                      <strong className="whatsapp-consent-text">Get queue alerts on this device</strong>
-                      <small className="whatsapp-consent-sub">
-                        Allow notifications for this salon visit
-                      </small>
-                    </span>
-                  </span>
-                  <span className="switch-control">
-                    <input
-                      type="checkbox"
-                      className="whatsapp-switch-input"
-                      checked={journey.webPushConsent}
-                      disabled={pushPermissionPending}
-                      onChange={async (event) => {
-                        triggerHaptic(6);
-                        if (!event.target.checked) {
-                          journey.setWebPushConsent(false);
-                          savePushConsent(salonSlug, false);
-                          setPushConsentMessage("");
-                          return;
-                        }
-                        setPushPermissionPending(true);
-                        try {
-                          const result = await requestPushPermission();
-                          journey.setWebPushConsent(result.granted);
-                          savePushConsent(salonSlug, result.granted);
-                          setPushConsentMessage(
-                            result.message ?? (result.granted ? "Queue alerts are enabled on this device." : ""),
-                          );
-                        } catch (error) {
-                          journey.setWebPushConsent(false);
-                          savePushConsent(salonSlug, false);
-                          setPushConsentMessage(
-                            error instanceof Error
-                              ? error.message
-                              : "Push alerts could not be enabled. You can still follow your queue in My Queue.",
-                          );
-                        } finally {
-                          setPushPermissionPending(false);
-                        }
-                      }}
-                      id="webpush-consent"
-                    />
-                    <span className="switch-track" aria-hidden="true">
-                      <span className="switch-thumb" />
-                    </span>
-                  </span>
                 </label>
-              ) : (
-                <p className="notice-banner" role="note">
-                  {getPushAvailabilityMessage(pushAvailability)}
-                </p>
-              )}
-              {pushConsentMessage ? (
-                <p className="notice-banner" role="status">{pushConsentMessage}</p>
               ) : null}
-
-              <label className="field-group notes-field">
-                <span className="field-label">
-                  Notes <em>(Optional)</em>
+              {pushConsentMessage ? (
+                <p className="field-hint" role="status">{pushConsentMessage}</p>
+              ) : null}
+              <label className="switch-row">
+                <span>
+                  <strong>WhatsApp</strong>
+                  <small>The salon may contact me on WhatsApp about this visit</small>
                 </span>
-                <div className="textarea-wrap">
-                  <span className="textarea-icon" aria-hidden="true">
-                    <NoteIcon size={16} />
-                  </span>
-                  <textarea
-                    value={notes}
-                    onChange={(event) => updateCustomerDetails({ notes: event.target.value })}
-                    placeholder="e.g. preferred barber, specific style"
-                    maxLength={500}
-                    rows={3}
-                  />
-                </div>
-                <small className="notes-counter tabular">{notes.length}/500</small>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={journey.whatsappConsent}
+                  onChange={(event) => {
+                    triggerHaptic(6);
+                    journey.setWhatsappConsent(event.target.checked);
+                  }}
+                />
               </label>
+            </div>
+          </details>
+        </div>
 
-              <div className="privacy-note">
-                <InfoCircleIcon size={16} />
-                <p>
-                  We'll use your number only for your booking and queue updates.
-                </p>
-              </div>
-            </ScreenReveal>
+        <div className="dock">
+          <div className="dock-inner">
+            {nothingSelected && queueAvailability?.acceptingEntries !== false ? (
+              <button
+                className="primary-button full-width"
+                type="button"
+                onClick={() => navigate(`/s/${salonSlug}/services`)}
+              >
+                <span>Choose services</span>
+                <ArrowRightIcon size={18} />
+              </button>
+            ) : (
+              <button className="primary-button full-width" type="submit" disabled={isSubmitDisabled}>
+                <span>
+                  {checking ? "One moment…" : getQueueButtonLabel(queueAvailability?.status)}
+                </span>
+                <ArrowRightIcon size={18} />
+              </button>
+            )}
           </div>
-
-          <div className="sticky-bottom-dock">
-            <motion.button
-              className="primary-button full-width"
-              type="submit"
-              disabled={isSubmitDisabled}
-              whileTap={isSubmitDisabled ? undefined : { scale: 0.98 }}
-            >
-              <span>
-                {queueLoading
-                  ? "Checking availability…"
-                  : getQueueButtonLabel(queueAvailability?.status)}
-              </span>
-              <ArrowRightIcon size={17} />
-            </motion.button>
-          </div>
-        </form>
-      </div>
+        </div>
+      </form>
     </main>
   );
 }

@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { useNavigate, useParams } from "react-router-dom";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { BottomNav } from "../../../components/layout/BottomNav";
-import { KineticLoader } from "../../../components/motion/QueueAnimations";
-import { EASE_CALM, SPRING_SNAPPY, ScreenReveal } from "../../../components/motion/MotionPrimitives";
-import { HistoryIcon, ScissorsIcon, StarIcon, StorefrontIcon } from "../../../components/icons/Icons";
-import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
+import { ScreenReveal } from "../../../components/motion/MotionPrimitives";
+import { StarIcon } from "../../../components/icons/Icons";
+import { formatInr } from "../../../lib/format";
+import { useReconnect } from "../../../lib/useOnline";
 import { queueApi } from "../../queue/api/queue.api";
 import {
   ServiceCompletedModal,
@@ -14,14 +13,6 @@ import {
 } from "../../queue/components/ServiceCompletedModal";
 import type { HistoryVisit } from "../../../types/api";
 import { triggerHaptic } from "../../../lib/haptics";
-
-function formatInr(amount: number) {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
 
 function formatDate(value?: string) {
   if (!value) return "";
@@ -35,7 +26,8 @@ function formatDate(value?: string) {
 
 export function HistoryPage() {
   const { salonSlug = "" } = useParams();
-  const journey = useOptionalJourney();
+  const navigate = useNavigate();
+  const [refresh, setRefresh] = useState(0);
   const [tab, setTab] = useState<"all" | "salon">("all");
   const [allVisits, setAllVisits] = useState<HistoryVisit[]>([]);
   const [salonVisits, setSalonVisits] = useState<HistoryVisit[]>([]);
@@ -58,7 +50,7 @@ export function HistoryPage() {
       })
       .catch(() => {
         if (!mounted) return;
-        setError("Couldn't load your service history right now.");
+        setError("We couldn't load your visits. Check your connection and try again.");
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -66,7 +58,10 @@ export function HistoryPage() {
     return () => {
       mounted = false;
     };
-  }, [salonSlug]);
+  }, [salonSlug, refresh]);
+  useReconnect(() => {
+    if (error) setRefresh((value) => value + 1);
+  });
 
   const list = tab === "all" ? allVisits : salonVisits;
   const activeReceipt: CompletedReceiptData | null = activeVisit
@@ -104,135 +99,103 @@ export function HistoryPage() {
 
   return (
     <main className="screen history-screen">
-      <div className="phone-shell has-bottom-nav">
-        <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="History" />
+      <AppHeader backTo={`/s/${salonSlug}`} title="History" />
 
-        <div className="history-content">
-          <div className="history-tabs" role="tablist" aria-label="History filter">
+      <div className="wrap page-body">
+        <div className="segmented" role="group" aria-label="History filter">
+          {(["all", "salon"] as const).map((value) => (
             <button
               type="button"
-              role="tab"
-              aria-selected={tab === "all"}
-              className={`history-tab-btn ${tab === "all" ? "is-active" : ""}`}
+              key={value}
+              aria-pressed={tab === value}
               onClick={() => {
                 triggerHaptic(5);
-                setTab("all");
+                setTab(value);
               }}
             >
-              {tab === "all" ? (
-                <motion.span layoutId="historyTabPill" className="history-tab-pill" transition={SPRING_SNAPPY} />
-              ) : null}
-              <span>All Salons ({allVisits.length})</span>
+              {value === "all" ? "All salons" : "This salon"}
             </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "salon"}
-              className={`history-tab-btn ${tab === "salon" ? "is-active" : ""}`}
-              onClick={() => {
-                triggerHaptic(5);
-                setTab("salon");
-              }}
-            >
-              {tab === "salon" ? (
-                <motion.span layoutId="historyTabPill" className="history-tab-pill" transition={SPRING_SNAPPY} />
-              ) : null}
-              <span>This Salon ({salonVisits.length})</span>
-            </button>
-          </div>
-
-          {loading ? (
-            <KineticLoader
-              title="Loading history"
-              subtitle="Fetching your recent services…"
-              ariaLabel="Loading service history"
-            />
-          ) : error ? (
-            <div className="notice-banner is-error">{error}</div>
-          ) : (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={tab}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.22, ease: EASE_CALM }}
-                className="history-list"
-              >
-                {list.length > 0 ? (
-                  list.map((item) => (
-                    <button
-                      type="button"
-                      key={item.visitId}
-                      className="history-card"
-                      onClick={() => {
-                        triggerHaptic(6);
-                        setActiveVisit(item);
-                      }}
-                    >
-                      <div className="history-card-top">
-                        <div className="history-card-salon">
-                          <StorefrontIcon size={14} />
-                          <strong>{item.salon?.name ?? "Salon Visit"}</strong>
-                        </div>
-                        <span className={`history-status-pill status-${item.status.toLowerCase()}`}>
-                          {item.status === "COMPLETED" ? "Completed" : "Skipped"}
-                        </span>
-                      </div>
-
-                      <div className="history-card-mid">
-                        <div className="history-services-summary">
-                          <ScissorsIcon size={14} />
-                          <span>
-                            {item.services.map((s) => s.name).join(" · ") || "Salon service"}
-                          </span>
-                        </div>
-                        <strong className="history-amount tabular">
-                          {formatInr(item.serviceTotal)}
-                        </strong>
-                      </div>
-
-                      <div className="history-card-bottom">
-                        <span className="history-meta">
-                          {item.assignedBarber?.name ? `${item.assignedBarber.name} · ` : ""}
-                          {formatDate(item.completedAt || item.skippedAt || item.joinedAt)}
-                        </span>
-                        {item.status === "COMPLETED" ? (
-                          <span className={`history-review-chip ${item.review ? "is-rated" : ""}`}>
-                            <StarIcon size={12} filled={Boolean(item.review)} />
-                            {item.review ? `${item.review.rating}/5` : "Rate"}
-                          </span>
-                        ) : null}
-                      </div>
-                    </button>
-                  ))
-                ) : (
-                  <ScreenReveal className="history-empty">
-                    <div className="history-empty-icon">
-                      <HistoryIcon size={26} />
-                    </div>
-                    <h2>No visits yet</h2>
-                    <p>
-                      {tab === "all"
-                        ? "Completed services from any Thryve salon will appear here with amounts and receipts."
-                        : "You haven't completed any services at this salon yet."}
-                    </p>
-                  </ScreenReveal>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          )}
+          ))}
         </div>
 
-        <BottomNav salonSlug={salonSlug} selectedCount={journey?.selectedIds.length ?? 0} />
-
-        <ServiceCompletedModal
-          open={Boolean(activeVisit)}
-          receipt={activeReceipt}
-          onClose={() => setActiveVisit(null)}
-          onSubmitReview={activeVisit?.status === "COMPLETED" ? submitReview : undefined}
-        />
+        {loading ? (
+          <div className="skeleton-stack" aria-label="Loading service history" aria-busy="true">
+            {[0, 1, 2].map((row) => (
+              <div className="skeleton" style={{ height: 92 }} key={row} />
+            ))}
+          </div>
+        ) : error ? (
+          <p className="notice-banner is-error" role="alert">
+            <span>{error}</span>
+            <button type="button" onClick={() => setRefresh((value) => value + 1)}>
+              Retry
+            </button>
+          </p>
+        ) : list.length > 0 ? (
+          <ul className="history-list" key={tab}>
+            {list.map((item) => (
+              <li key={item.visitId}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setActiveVisit(item);
+                  }}
+                >
+                  <span className="menu-copy">
+                    <strong>{item.salon?.name ?? "Salon visit"}</strong>
+                    <span>{item.services.map((service) => service.name).join(", ") || "Salon service"}</span>
+                    <small>
+                      {formatDate(item.completedAt || item.skippedAt || item.joinedAt)}
+                      {item.assignedBarber?.name ? ` with ${item.assignedBarber.name}` : ""}
+                    </small>
+                  </span>
+                  <span className="history-end">
+                    {item.status === "COMPLETED" ? (
+                      <>
+                        <strong className="tabular">{formatInr(item.serviceTotal)}</strong>
+                        <small className={item.review ? "is-rated" : ""}>
+                          <StarIcon size={14} filled={Boolean(item.review)} />
+                          {item.review ? item.review.rating : "Rate"}
+                        </small>
+                      </>
+                    ) : (
+                      <span className="status-pill status-skipped">Skipped</span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ScreenReveal className="empty-state">
+            <h1>No visits yet</h1>
+            <p>
+              {tab === "all"
+                ? "Your finished visits and receipts will appear here."
+                : "You haven't finished a visit at this salon yet."}
+            </p>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => navigate(`/s/${salonSlug}/services`)}
+            >
+              Browse services
+            </button>
+          </ScreenReveal>
+        )}
       </div>
+
+      <div className="dock has-nav">
+        <BottomNav salonSlug={salonSlug} />
+      </div>
+
+      <ServiceCompletedModal
+        open={Boolean(activeVisit)}
+        receipt={activeReceipt}
+        onClose={() => setActiveVisit(null)}
+        onSubmitReview={activeVisit?.status === "COMPLETED" ? submitReview : undefined}
+      />
     </main>
   );
 }

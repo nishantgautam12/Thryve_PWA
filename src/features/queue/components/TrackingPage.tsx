@@ -5,86 +5,80 @@ import { io } from "socket.io-client";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { BottomNav } from "../../../components/layout/BottomNav";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
-import { FeedbackState } from "../../../components/feedback/FeedbackState";
+import { LoadErrorState } from "../../../components/feedback/FeedbackState";
 import { ServiceCompletedModal, type CompletedReceiptData } from "./ServiceCompletedModal";
 import { QueueAlertsCard } from "./QueueAlertsCard";
-import { KineticLoader } from "../../../components/motion/QueueAnimations";
+import { QueuePass } from "./QueuePass";
 import { EASE_CALM, ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
-  CheckIcon,
-  ChevronRightIcon,
-  ClockIcon,
   EmptyQueueIllustration,
-  HomeIcon,
-  InfoCircleIcon,
   RefreshIcon,
-  ScissorsIcon,
   ShareIcon,
-  UsersIcon,
 } from "../../../components/icons/Icons";
 import { ApiError, API_BASE_URL } from "../../../lib/api/client";
+import { getCustomerMessage } from "../../../lib/api/customer-message";
+import { formatClock, formatInr } from "../../../lib/format";
+import { useReconnect } from "../../../lib/useOnline";
 import { MobileLookup, type MobileLookupResult } from "../../customer/components/MobileLookup";
 import { isActiveVisitStatus, type TrackingVisit } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
+import { getBookedName } from "../api/booked-name";
 import { getTrackingToken, removeTrackingToken, saveTrackingToken } from "../api/tracking-reference";
+import { getVisitGuidance, getVisitHeadline, getVisitState, STATE_COLOR } from "../visit-status";
 import { getInitials } from "../../../lib/media/salonMedia";
 import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
 import { triggerHaptic } from "../../../lib/haptics";
 import { hasPushConsent, syncPushTokenForVisit } from "../../../lib/notifications/customer-push";
 
-function formatTime(value: string, timeZone?: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? null
-    : new Intl.DateTimeFormat(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-        ...(timeZone ? { timeZone } : {}),
-      }).format(date);
+/** Carries the stage colour into the phone's status bar while My Queue is open. */
+function useThemeColor(color: string | null) {
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta || !color) return;
+    const previous = meta.getAttribute("content") ?? "";
+    meta.setAttribute("content", color);
+    return () => meta.setAttribute("content", previous);
+  }, [color]);
 }
 
-function stageClass(step: "joined" | "waiting" | "service", status: TrackingVisit["status"]) {
-  const stages = ["joined", "waiting", "service"] as const;
-  const currentStage = {
-    WAITING: 1,
-    ASSIGNED: 2,
-    IN_PROGRESS: 2,
-    COMPLETED: 3,
-    SKIPPED: -1,
-  }[status];
-  const stageIndex = stages.indexOf(step);
-  if (status === "SKIPPED") return stageIndex < 2 ? "complete" : "";
-  if (stageIndex < currentStage) return "complete";
-  return stageIndex === currentStage ? "current" : "";
-}
+const SKIPPED_SHOWN_FOR_MS = 12 * 60 * 60 * 1000;
 
-function getProgressPercent(status: TrackingVisit["status"]): number {
-  switch (status) {
-    case "WAITING":
-      return 50;
-    case "ASSIGNED":
-    case "IN_PROGRESS":
-    case "COMPLETED":
-      return 100;
-    case "SKIPPED":
-      return 50;
+/**
+ * My Queue only returns active and completed visits, so a customer who was just skipped would be
+ * told they have no booking. The token saved on this device still resolves that visit.
+ */
+async function findSkippedVisit(salonSlug: string, token: string): Promise<TrackingVisit | null> {
+  try {
+    const { visit } = await queueApi.track(token);
+    const age = Date.now() - new Date(visit.joinedAt).getTime();
+    if (visit.status !== "SKIPPED" || !(age < SKIPPED_SHOWN_FOR_MS)) return null;
+    // The failed recovery attempt clears the token; keep it so a reload shows the same thing.
+    saveTrackingToken(salonSlug, token);
+    return visit;
+  } catch (caught) {
+    if (caught instanceof ApiError && caught.status === 404) return null;
+    throw caught;
   }
 }
 
-function getStatusGuidance(status: TrackingVisit["status"]) {
-  switch (status) {
-    case "WAITING":
-      return "Relax nearby — we update your position automatically.";
-    case "ASSIGNED":
-      return "You're up next — please head to your barber's chair.";
-    case "IN_PROGRESS":
-      return "Your session is currently underway.";
-    case "COMPLETED":
-      return "All done — thank you for visiting.";
-    case "SKIPPED":
-      return "This token was marked as a no-show.";
-  }
+function TrackingSkeleton() {
+  return (
+    <main className="screen tracking-screen" aria-label="Loading queue status" aria-busy="true">
+      <div className="stage is-loading">
+        <div className="stage-inner">
+          <div className="skeleton" style={{ height: 24, width: "46%" }} />
+          <div className="skeleton" style={{ height: 84, width: "58%" }} />
+          <div className="skeleton" style={{ height: 24, width: "38%" }} />
+          <div className="skeleton" style={{ height: 76 }} />
+        </div>
+      </div>
+      <div className="wrap page-body">
+        <div className="skeleton" style={{ height: 64 }} />
+        <div className="skeleton" style={{ height: 110 }} />
+      </div>
+    </main>
+  );
 }
 
 export function TrackingPage() {
@@ -101,7 +95,6 @@ export function TrackingPage() {
   const [pushSetupMessage, setPushSetupMessage] = useState("");
   const [queueNotFound, setQueueNotFound] = useState(false);
   const [shareMessage, setShareMessage] = useState("");
-  const [barberSheetOpen, setBarberSheetOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [completedModalOpen, setCompletedModalOpen] = useState(false);
   const [dismissedCompletedId, setDismissedCompletedId] = useState<string | null>(null);
@@ -113,9 +106,12 @@ export function TrackingPage() {
   useEffect(() => {
     let active = true;
     setRefreshing(true);
+    const savedToken = isMyQueueRoute ? getTrackingToken(salonSlug) : null;
     const request = isMyQueueRoute
-      ? queueApi.myQueue(salonSlug).then((res) => {
-          const resolvedVisit = res.visit ?? res.lastCompletedVisit ?? null;
+      ? queueApi.myQueue(salonSlug).then(async (res) => {
+          const skipped =
+            !res.visit && savedToken ? await findSkippedVisit(salonSlug, savedToken) : null;
+          const resolvedVisit = res.visit ?? skipped ?? res.lastCompletedVisit ?? null;
           if (active) setQueueNotFound(!resolvedVisit);
           return resolvedVisit ? { visit: resolvedVisit } : null;
         })
@@ -205,9 +201,7 @@ export function TrackingPage() {
     if (!visitSalonSlug || !(journey?.webPushConsent || hasPushConsent(visitSalonSlug))) return;
     if (!liveToken) {
       if (tokenChecked) {
-        setPushSetupMessage(
-          "Push alerts aren't available for this booking in this browser. Keep this page open for automatic updates.",
-        );
+        setPushSetupMessage("Alerts aren't available for this booking on this device. Keep this page open instead.");
       }
       return;
     }
@@ -216,15 +210,12 @@ export function TrackingPage() {
     const syncToken = () => {
       syncPushTokenForVisit(liveToken, visitSalonSlug)
         .then(() => {
-          if (active) setPushSetupMessage("This device is registered for queue alerts.");
+          if (active) setPushSetupMessage("");
         })
         .catch((caught: unknown) => {
+          console.warn("Unable to register queue alerts.", caught);
           if (active) {
-            setPushSetupMessage(
-              caught instanceof Error
-                ? `Push alerts could not be registered: ${caught.message}`
-                : "Push alerts could not be registered. You can still follow your queue in My Queue.",
-            );
+            setPushSetupMessage("Alerts couldn't be turned on. This page still updates by itself.");
           }
         });
     };
@@ -264,9 +255,12 @@ export function TrackingPage() {
       transports: ["websocket", "polling"],
     });
     const refreshStatus = () => setRefresh((value) => value + 1);
+    // Anything missed while the phone slept or was offline is picked up on reconnection.
+    socket.io?.on("reconnect", refreshStatus);
     socket.on("waiting:estimate", refreshStatus);
     socket.on("visit:assigned", refreshStatus);
     socket.on("service:started", refreshStatus);
+    socket.on("service:updated", refreshStatus);
     socket.on("service:completed", refreshStatus);
     socket.on("visit:skipped", refreshStatus);
     return () => {
@@ -274,11 +268,13 @@ export function TrackingPage() {
     };
   }, [liveToken]);
 
+  // Assignment isn't sent to customer sockets, so check more often once the turn is close.
+  const pollEvery = visit && getVisitState(visit) === "next" ? 15_000 : 30_000;
   useEffect(() => {
     const refreshStatus = () => {
       if (document.visibilityState === "visible") setRefresh((value) => value + 1);
     };
-    const interval = window.setInterval(refreshStatus, 30_000);
+    const interval = window.setInterval(refreshStatus, pollEvery);
     window.addEventListener("focus", refreshStatus);
     document.addEventListener("visibilitychange", refreshStatus);
     return () => {
@@ -286,17 +282,12 @@ export function TrackingPage() {
       window.removeEventListener("focus", refreshStatus);
       document.removeEventListener("visibilitychange", refreshStatus);
     };
-  }, []);
+  }, [pollEvery]);
 
-  if (loading) {
-    return (
-      <KineticLoader
-        title="Loading your queue"
-        subtitle="Getting the latest live position from the salon…"
-        ariaLabel="Loading queue status"
-      />
-    );
-  }
+  useReconnect(() => setRefresh((value) => value + 1));
+  useThemeColor(visit && !queueNotFound ? STATE_COLOR[getVisitState(visit)] : null);
+
+  if (loading) return <TrackingSkeleton />;
 
   if (queueNotFound && isMyQueueRoute) {
     const handleLookup = ({ phone, visit: found }: MobileLookupResult) => {
@@ -306,64 +297,46 @@ export function TrackingPage() {
       if (found) setRefresh((value) => value + 1);
     };
     return (
-      <main className="screen tracking-screen">
-        <div className="phone-shell tracking-shell has-bottom-nav">
-          <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="My Queue" />
-          <section className="queue-empty-wrap">
-            <ScreenReveal className="queue-empty-state">
-              <div className="empty-illustration-wrap">
-                <EmptyQueueIllustration />
-              </div>
-              <span className="empty-kicker">My Queue</span>
-              <h1>No active booking</h1>
-              <p>
-                You don't have an active queue entry at this salon. Browse the services to book your
-                turn.
-              </p>
-              {lookupMessage ? (
-                <p className="notice-banner" role="status">{lookupMessage}</p>
-              ) : null}
-              <div className="empty-state-actions">
-                <button
-                  className="primary-button full-width"
-                  type="button"
-                  onClick={() => navigate(`/s/${salonSlug}/services`)}
-                >
-                  <span>Browse services</span>
-                  <ArrowRightIcon size={17} />
-                </button>
-                <button
-                  className="secondary-button full-width"
-                  type="button"
-                  onClick={() => setLookupOpen(true)}
-                >
-                  Booked on another browser? Find it
-                </button>
-                <button
-                  className="text-button full-width"
-                  type="button"
-                  onClick={() => navigate(`/s/${salonSlug}`)}
-                >
-                  <HomeIcon size={15} />
-                  <span>Back to Salon</span>
-                </button>
-              </div>
-            </ScreenReveal>
-          </section>
-          <BottomNav salonSlug={salonSlug} selectedCount={journey?.selectedIds.length ?? 0} />
-          <BottomSheet
-            open={lookupOpen}
-            onClose={() => setLookupOpen(false)}
-            title="Find your booking"
-            subtitle="We'll bring back your active booking at this salon."
-          >
-            <MobileLookup
-              salonSlug={salonSlug}
-              initialPhone={journey?.phone}
-              onResult={handleLookup}
-            />
-          </BottomSheet>
+      <main className="screen">
+        <AppHeader backTo={`/s/${salonSlug}`} title="My Queue" />
+        <div className="wrap page-body is-middle">
+          <ScreenReveal className="empty-state">
+            <EmptyQueueIllustration />
+            <h1>No active booking</h1>
+            <p>You're not in the queue at this salon right now.</p>
+            {lookupMessage ? (
+              <p className="notice-banner" role="status">{lookupMessage}</p>
+            ) : null}
+            <div className="action-stack">
+              <button
+                className="primary-button full-width"
+                type="button"
+                onClick={() => navigate(`/s/${salonSlug}/services`)}
+              >
+                <span>Browse services</span>
+                <ArrowRightIcon size={18} />
+              </button>
+              <button
+                className="secondary-button full-width"
+                type="button"
+                onClick={() => setLookupOpen(true)}
+              >
+                Booked on another browser? Find it
+              </button>
+            </div>
+          </ScreenReveal>
         </div>
+        <div className="dock has-nav">
+          <BottomNav salonSlug={salonSlug} />
+        </div>
+        <BottomSheet
+          open={lookupOpen}
+          onClose={() => setLookupOpen(false)}
+          title="Find your booking"
+          subtitle="Enter the mobile number you booked with."
+        >
+          <MobileLookup salonSlug={salonSlug} initialPhone={journey?.phone} onResult={handleLookup} />
+        </BottomSheet>
       </main>
     );
   }
@@ -372,7 +345,7 @@ export function TrackingPage() {
     const invalid = !isMyQueueRoute && error?.status === 404;
     const missingSalon = isMyQueueRoute && error?.status === 404;
     return (
-      <FeedbackState
+      <LoadErrorState
         title={
           invalid
             ? "Tracking link is no longer active"
@@ -382,8 +355,8 @@ export function TrackingPage() {
         }
         message={
           invalid
-            ? "This tracking link is invalid or has been replaced. Contact the salon if you need help."
-            : (error?.message ?? "Unable to load your queue.")
+            ? "This link has expired or been replaced. Scan the salon's QR code to find your booking."
+            : getCustomerMessage(error, "Something went wrong on our side. Please try again.")
         }
         retry={() => setRefresh((value) => value + 1)}
       />
@@ -392,33 +365,20 @@ export function TrackingPage() {
 
   if (!visit) return null;
 
-  const statusLabel = {
-    WAITING: "Waiting",
-    ASSIGNED: "Called",
-    IN_PROGRESS: "In service",
-    COMPLETED: "Completed",
-    SKIPPED: "No show",
-  }[visit.status];
-  const activeWait = visit.status === "WAITING" || visit.status === "ASSIGNED";
+  const state = getVisitState(visit);
   const isLive = isActiveVisitStatus(visit.status);
-  const wait = visit.estimatedWait;
   const timeZone = visit.salon?.timezone;
-  const joinedAtFormatted = formatTime(visit.joinedAt, timeZone);
-  const serviceStartedAt = visit.serviceStartedAt
-    ? formatTime(visit.serviceStartedAt, timeZone)
-    : null;
-  const expectedCompletionAt = visit.expectedCompletionAt
-    ? formatTime(visit.expectedCompletionAt, timeZone)
-    : null;
-  const remainingServiceMinutes = visit.expectedCompletionAt
-    ? Math.max(0, Math.ceil((new Date(visit.expectedCompletionAt).getTime() - Date.now()) / 60_000))
-    : null;
-
-  const steps = [
-    { key: "joined" as const, label: "Joined" },
-    { key: "waiting" as const, label: "In Queue" },
-    { key: "service" as const, label: "Service" },
-  ];
+  const joinedAt = formatClock(visit.joinedAt, timeZone);
+  const serviceStartedAt = formatClock(visit.serviceStartedAt, timeZone);
+  const updatedAt = formatClock(visit.lastUpdatedAt, timeZone);
+  const remainingMinutes =
+    visit.status === "IN_PROGRESS" && visit.expectedCompletionAt
+      ? Math.ceil((new Date(visit.expectedCompletionAt).getTime() - Date.now()) / 60_000)
+      : null;
+  const guidance =
+    remainingMinutes !== null && remainingMinutes > 0
+      ? `About ${remainingMinutes} min to go.`
+      : getVisitGuidance(visit);
 
   const trackingUrl = liveToken
     ? new URL(`/q/${encodeURIComponent(liveToken)}`, window.location.origin).toString()
@@ -464,353 +424,181 @@ export function TrackingPage() {
 
   return (
     <main className="screen tracking-screen">
-      <div className={`phone-shell tracking-shell ${isMyQueueRoute ? "has-bottom-nav" : ""}`}>
-        {/* Deep Cypress Architectural Live Queue Pass */}
-        <section className="tracking-pass-hero">
-          <AppHeader
-            variant="overlay"
-            backTo={visit.salon ? `/s/${visit.salon.slug}` : undefined}
-            salonSlug={resolvedSalonSlug}
-          />
-
-          <div className="tracking-pass-inner">
-            <div className="tracking-pass-header">
-              <div className="tracking-salon-id">
-                {visit.salon?.logoUrl ? (
-                  <img src={visit.salon.logoUrl} alt="" loading="lazy" />
-                ) : (
-                  <span className="tracking-salon-monogram" aria-hidden="true">
-                    {getInitials(visit.salon?.name, "T")}
-                  </span>
-                )}
-                <div>
-                  <span className="tracking-salon-kicker">Your salon</span>
-                  <strong>{visit.salon?.name ?? "Thryve Salon"}</strong>
-                </div>
-              </div>
-
-              <span className={`status-indicator status-${visit.status.toLowerCase()}`}>
-                {isLive ? <i className="live-pulse-dot" aria-hidden="true" /> : null}
-                {statusLabel}
-              </span>
-            </div>
-
-            <motion.div
-              className="tracking-token-stage"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.34, ease: EASE_CALM }}
-            >
-              <span className="tracking-token-label">Current position</span>
-              <h1 className="tabular">
-                {visit.queuePosition !== null ? `#${visit.queuePosition}` : statusLabel}
-              </h1>
-              <p className="tracking-guidance">{getStatusGuidance(visit.status)}</p>
-            </motion.div>
-
-            {/* Live Metric Glass Tray */}
-            <div className="tracking-metrics-tray">
-              <div className="tracking-metric-cell">
-                <span className="tracking-metric-label">
-                  <UsersIcon size={14} />
-                  Customers ahead
-                </span>
-                <AnimatePresence mode="popLayout">
-                  <motion.strong
-                    className="tabular"
-                    key={visit.customersAhead ?? "unavailable"}
-                    initial={{ y: 8, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    exit={{ y: -8, opacity: 0 }}
-                    transition={{ duration: 0.22, ease: EASE_CALM }}
-                  >
-                    {visit.customersAhead ?? "—"}
-                  </motion.strong>
-                </AnimatePresence>
-              </div>
-
-              <div className="tracking-metric-cell">
-                <span className="tracking-metric-label">
-                  <ClockIcon size={14} />
-                  {activeWait ? "Estimated wait" : "Queue status"}
-                </span>
-                <AnimatePresence mode="popLayout">
-                  <motion.strong
-                    className="tabular"
-                    key={
-                      activeWait
-                        ? `${wait.minMinutes}-${wait.maxMinutes}-${visit.waitEstimateAvailable}`
-                        : statusLabel
-                    }
-                    initial={{ y: 8, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    exit={{ y: -8, opacity: 0 }}
-                    transition={{ duration: 0.22, ease: EASE_CALM }}
-                  >
-                    {activeWait && !visit.waitEstimateAvailable
-                      ? "Unavailable"
-                      : activeWait
-                        ? wait.minMinutes === wait.maxMinutes
-                          ? `${wait.minMinutes} mins`
-                          : `${wait.minMinutes}–${wait.maxMinutes} mins`
-                        : statusLabel}
-                  </motion.strong>
-                </AnimatePresence>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Sheet Body */}
-        <div className="tracking-sheet-body">
-          {/* Smooth Animated Queue Timeline */}
-          <div className="timeline" aria-label="Queue progress">
-            <div className="timeline-track" aria-hidden="true">
-              <motion.div
-                className={`timeline-track-fill ${isLive ? "is-live" : ""}`}
-                initial={false}
-                animate={{ width: `${getProgressPercent(visit.status)}%` }}
-                transition={{ duration: 0.45, ease: EASE_CALM }}
-              />
-            </div>
-            {steps.map((step, index) => {
-              const stage = stageClass(step.key, visit.status);
-              return (
-                <div className={`timeline-step ${stage}`} key={step.key}>
-                  <span className="timeline-node" aria-hidden="true">
-                    {stage === "complete" ? (
-                      <CheckIcon size={13} />
-                    ) : step.key === "service" && stage === "current" ? (
-                      <ScissorsIcon size={13} />
-                    ) : (
-                      index + 1
-                    )}
-                  </span>
-                  <strong>{step.label}</strong>
-                </div>
-              );
-            })}
-          </div>
-
-          {visit.status === "SKIPPED" ? (
-            <div className="notice-banner is-error" role="status">
-              This visit was marked as a no-show. Contact the salon if you need help.
-            </div>
-          ) : visit.status === "COMPLETED" ? (
-            <div className="notice-banner is-open completed-inline-banner" role="status">
-              <span>Your service is finished. Thank you for choosing {visit.salon?.name ?? "this salon"}!</span>
-              <button
-                type="button"
-                className="completed-reopen-btn"
-                onClick={() => {
-                  triggerHaptic(6);
-                  setCompletedModalOpen(true);
-                }}
-              >
-                {visit.review ? "View receipt" : "Receipt & review"}
-              </button>
-            </div>
-          ) : visit.status === "IN_PROGRESS" ? (
-            <div className="notice-banner is-open" role="status">
-              Your service has started.
-            </div>
-          ) : null}
-
-          {error && visit ? (
-            <p className="notice-banner is-warn" role="status">
-              {error.message} Showing the last available update.
-            </p>
-          ) : null}
-
-          {trackingSaveWarning ? (
-            <p className="notice-banner" role="status">
-              {trackingSaveWarning}
-            </p>
-          ) : null}
-
-          {pushSetupMessage ? (
-            <p className="notice-banner" role="status">
-              {pushSetupMessage}
-            </p>
-          ) : null}
-
-          <QueueAlertsCard
-            visit={visit}
-            deepLink={trackingToken ? `/q/${encodeURIComponent(trackingToken)}` : salonSlug ? `/s/${salonSlug}/queue` : "/"}
-          />
-
-          {/* Interactive Assigned Barber Card */}
-          {visit.assignedBarber ? (
+      <section className="stage" data-state={state} aria-label="Your place in the queue">
+        <AppHeader
+          backTo={visit.salon ? `/s/${visit.salon.slug}` : undefined}
+          title={visit.salon?.name ?? "My Queue"}
+          action={
             <button
+              className="icon-button"
               type="button"
-              className="tracking-barber-card"
-              aria-label="Assigned barber"
-              onClick={() => {
-                triggerHaptic(6);
-                setBarberSheetOpen(true);
-              }}
-            >
-              {visit.assignedBarber.profileImageUrl && !avatarFailed ? (
-                <img
-                  src={visit.assignedBarber.profileImageUrl}
-                  alt=""
-                  loading="lazy"
-                  onError={() => setAvatarFailed(true)}
-                />
-              ) : (
-                <span className="tracking-barber-avatar" aria-hidden="true">
-                  {getInitials(visit.assignedBarber.name, "B")}
-                </span>
-              )}
-              <div className="tracking-barber-copy">
-                <small>Assigned barber</small>
-                <strong>{visit.assignedBarber.name || "Assigned barber"}</strong>
-              </div>
-              <span className="tracking-barber-chevron" aria-hidden="true">
-                <ChevronRightIcon size={17} />
-              </span>
-            </button>
-          ) : null}
-
-          {/* Services & Timing Card */}
-          {visit.services.length > 0 || serviceStartedAt || expectedCompletionAt ? (
-            <section className="tracking-detail-card">
-              {visit.services.length > 0 ? (
-                <div className="tracking-detail-block">
-                  <h2>Your services</h2>
-                  <p>{visit.services.join(" · ")}</p>
-                </div>
-              ) : null}
-
-              {serviceStartedAt || expectedCompletionAt ? (
-                <div className="tracking-detail-block" aria-label="Service timing">
-                  <h2>Service timing</h2>
-                  <div className="timing-rows">
-                    {serviceStartedAt ? (
-                      <p>
-                        <ClockIcon size={13} />
-                        <span className="tabular">Started at {serviceStartedAt}</span>
-                      </p>
-                    ) : null}
-                    {expectedCompletionAt ? (
-                      <p>
-                        <ClockIcon size={13} />
-                        <span className="tabular">Expected completion {expectedCompletionAt}</span>
-                      </p>
-                    ) : null}
-                    {visit.status === "IN_PROGRESS" && remainingServiceMinutes !== null ? (
-                      <p className="remaining-note tabular">
-                        {remainingServiceMinutes > 0
-                          ? `About ${remainingServiceMinutes} minutes remaining`
-                          : "Expected completion time has passed; your service is still in progress."}
-                      </p>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-            </section>
-          ) : null}
-
-          <div className="privacy-note">
-            <InfoCircleIcon size={16} />
-            <p>Queue details refresh automatically. Reopen My Queue from the salon page any time.</p>
-          </div>
-
-          <div className="tracking-action-dock">
-            <button
-              className="secondary-button"
-              type="button"
+              aria-label="Refresh status"
+              disabled={refreshing}
               onClick={() => {
                 triggerHaptic(6);
                 setRefresh((value) => value + 1);
               }}
-              disabled={refreshing}
             >
-              <RefreshIcon size={15} className={refreshing ? "is-spinning" : ""} />
-              <span>{refreshing ? "Refreshing…" : "Refresh Status"}</span>
+              <RefreshIcon size={20} className={refreshing ? "is-spinning" : ""} />
             </button>
+          }
+        />
+        <div className="stage-inner">
+          <div className="stage-message" aria-live="polite">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={getVisitHeadline(visit)}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.22, ease: EASE_CALM }}
+              >
+                <p className="stage-headline">{getVisitHeadline(visit)}</p>
+                <p>{guidance}</p>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+          <QueuePass as="h1" visit={visit} name={getBookedName(visit.tokenNumber, visit.joinedAt)} />
+        </div>
+      </section>
+
+      <div className="tracking-details">
+        <div className="wrap page-body reveal">
+          {error ? (
+            <p className="notice-banner is-warn" role="status">
+              We lost the live connection. Showing the last update{updatedAt ? ` from ${updatedAt}` : ""}.
+            </p>
+          ) : null}
+          {trackingSaveWarning ? (
+            <p className="notice-banner is-warn" role="status">
+              {trackingSaveWarning}
+            </p>
+          ) : null}
+
+          {visit.status === "COMPLETED" ? (
             <button
-              className="secondary-button"
+              type="button"
+              className="primary-button full-width"
+              onClick={() => {
+                triggerHaptic(6);
+                setCompletedModalOpen(true);
+              }}
+            >
+              {visit.review ? "View receipt" : "Receipt and review"}
+            </button>
+          ) : null}
+          {!isLive && resolvedSalonSlug ? (
+            <button
+              type="button"
+              className="secondary-button full-width"
+              onClick={() => navigate(`/s/${encodeURIComponent(resolvedSalonSlug)}/services`)}
+            >
+              Book again
+            </button>
+          ) : null}
+
+          {visit.assignedBarber ? (
+            <section className="barber-row" aria-label="Your barber">
+              {visit.assignedBarber.profileImageUrl && !avatarFailed ? (
+                <img
+                  className="avatar"
+                  src={visit.assignedBarber.profileImageUrl}
+                  alt=""
+                  onError={() => setAvatarFailed(true)}
+                />
+              ) : (
+                <span className="avatar" aria-hidden="true">
+                  {getInitials(visit.assignedBarber.name, "B")}
+                </span>
+              )}
+              <p>
+                <small>Your barber</small>
+                <strong>{visit.assignedBarber.name || "Assigned"}</strong>
+              </p>
+            </section>
+          ) : null}
+
+          {visit.services.length > 0 ? (
+            <section aria-labelledby="visit-services">
+              <div className="section-heading">
+                <h2 id="visit-services">Your services</h2>
+              </div>
+              <ul className="line-items">
+                {visit.serviceDetails?.length
+                  ? visit.serviceDetails.map((service, index) => (
+                      <li key={`${service.name}-${index}`}>
+                        <span>
+                          {service.name}
+                          {service.kind === "ADDITIONAL" ? <small>Added at the salon</small> : null}
+                        </span>
+                        <strong className="tabular">{formatInr(service.price)}</strong>
+                      </li>
+                    ))
+                  : visit.services.map((service, index) => (
+                      <li key={`${service}-${index}`}>
+                        <span>{service}</span>
+                      </li>
+                    ))}
+              </ul>
+              {visit.serviceTotal !== undefined ? (
+                <p className="line-total">
+                  <span>Total</span>
+                  <strong className="tabular">{formatInr(visit.serviceTotal)}</strong>
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+
+          <QueueAlertsCard
+            visit={visit}
+            message={pushSetupMessage}
+            deepLink={trackingToken ? `/q/${encodeURIComponent(trackingToken)}` : salonSlug ? `/s/${salonSlug}/queue` : "/"}
+          />
+
+          {isLive && trackingUrl ? (
+            <button
+              className="secondary-button full-width"
               type="button"
               onClick={() => void shareTrackingLink()}
             >
-              <ShareIcon size={15} />
+              <ShareIcon size={17} />
               <span>Share Tracking Link</span>
             </button>
-          </div>
-
+          ) : null}
           {shareMessage ? (
-            <p className="share-feedback" role="status">
+            <p className="quiet is-centered" role="status">
               {shareMessage}
             </p>
           ) : null}
 
-          {visit.salon ? (
+          <p className="fine-print is-centered tabular">
+            {[
+              joinedAt ? `Joined ${joinedAt}` : "",
+              serviceStartedAt ? `Started ${serviceStartedAt}` : "",
+              isLive && updatedAt ? `Updated ${updatedAt}` : "",
+            ]
+              .filter(Boolean)
+              .join("  ·  ")}
+          </p>
+
+          {!isMyQueueRoute && visit.salon ? (
             <button
-              className="text-button full-width tracking-back-link"
+              className="text-button full-width"
               type="button"
               onClick={() => navigate(`/s/${visit.salon?.slug}`)}
             >
-              <HomeIcon size={15} />
-              <span>Back to Salon</span>
+              Back to Salon
             </button>
           ) : null}
         </div>
 
         {isMyQueueRoute ? (
-          <BottomNav
-            salonSlug={salonSlug}
-            selectedCount={journey?.selectedIds.length ?? 0}
-            hasActiveQueue={isLive}
-          />
-        ) : null}
-
-        {/* Assigned Barber & Visit Details Sheet */}
-        <BottomSheet
-          open={barberSheetOpen && Boolean(visit.assignedBarber)}
-          onClose={() => setBarberSheetOpen(false)}
-          title={visit.assignedBarber?.name || "Assigned barber"}
-          subtitle={visit.salon?.name ?? "Visit details"}
-        >
-          <div className="sheet-visit-details">
-            <div className="sheet-visit-row">
-              <span>Position</span>
-              <strong className="tabular">
-                {visit.queuePosition !== null ? `#${visit.queuePosition}` : statusLabel}
-              </strong>
-            </div>
-            <div className="sheet-visit-row">
-              <span>Status</span>
-              <strong>{statusLabel}</strong>
-            </div>
-            {joinedAtFormatted ? (
-              <div className="sheet-visit-row">
-                <span>Joined at</span>
-                <strong className="tabular">{joinedAtFormatted}</strong>
-              </div>
-            ) : null}
-            {visit.services.length > 0 ? (
-              <div className="sheet-visit-row">
-                <span>Services</span>
-                <strong>{visit.services.join(" · ")}</strong>
-              </div>
-            ) : null}
-            {trackingUrl ? (
-              <button
-                type="button"
-                className="primary-button full-width"
-                onClick={() => {
-                  setBarberSheetOpen(false);
-                  void shareTrackingLink();
-                }}
-              >
-                <ShareIcon size={16} />
-                <span>Share Tracking Link</span>
-              </button>
-            ) : null}
+          <div className="dock has-nav">
+            <BottomNav salonSlug={salonSlug} hasActiveQueue={isLive} />
           </div>
-        </BottomSheet>
-        {/* Service Completed Celebration & Review Modal */}
+        ) : null}
+      </div>
+
         <ServiceCompletedModal
           open={completedModalOpen && visit.status === "COMPLETED"}
           receipt={
@@ -846,7 +634,6 @@ export function TrackingPage() {
             }
           }}
         />
-      </div>
     </main>
   );
 }

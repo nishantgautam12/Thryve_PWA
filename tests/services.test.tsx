@@ -44,13 +44,13 @@ describe("customer service selection", () => {
     const beard = screen.getByRole("button", { name: /Beard Tidy/ });
     await user.click(cut);
     await user.click(beard);
-    expect(screen.getByText("2 Services Selected")).toBeInTheDocument();
+    expect(screen.getByText("2 services selected")).toBeInTheDocument();
     expect(screen.getByText("₹250")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Hair" }));
     expect(screen.getByRole("button", { name: /Classic Cut/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: /Beard Tidy/ })).not.toBeInTheDocument());
-    expect(screen.getByText("2 Services Selected")).toBeInTheDocument();
+    expect(screen.getByText("2 services selected")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Continue/ }));
     await waitFor(() => expect(screen.getByText("Customer details")).toBeInTheDocument());
@@ -83,7 +83,7 @@ describe("customer service selection", () => {
       await user.click(await screen.findByRole("button", { name: new RegExp(`Hair Service ${index}\\b`) }));
     }
     await user.click(screen.getByRole("button", { name: /Hair Service 11\b/ }));
-    expect(screen.getByText("10 Services Selected")).toBeInTheDocument();
+    expect(screen.getByText("10 services selected")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("You can select up to 10 services for one visit.");
   });
 });

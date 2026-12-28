@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { CheckIcon, CloseIcon, HistoryIcon, StarIcon } from "../../../components/icons/Icons";
-import { EASE_CALM, SPRING_SNAPPY } from "../../../components/motion/MotionPrimitives";
+import { motion } from "framer-motion";
+import { StarIcon } from "../../../components/icons/Icons";
+import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { triggerHaptic } from "../../../lib/haptics";
-import { getInitials } from "../../../lib/media/salonMedia";
+import { formatInr, formatToken } from "../../../lib/format";
 import type { VisitReview, VisitServiceDetail } from "../../../types/api";
 
 export type CompletedReceiptData = {
@@ -19,14 +19,6 @@ export type CompletedReceiptData = {
   completedAt?: string;
   review?: VisitReview;
 };
-
-function formatInr(amount: number) {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
 
 function formatDateTime(value?: string) {
   if (!value) return null;
@@ -79,186 +71,119 @@ export function ServiceCompletedModal({
     }
   }
 
+  if (!receipt) return null;
+  const completedAt = formatDateTime(receipt.completedAt);
+  const lines = receipt.serviceDetails?.length
+    ? receipt.serviceDetails
+    : receipt.services.map((name) => ({ name, price: undefined, kind: undefined }));
+
   return (
-    <AnimatePresence>
-      {open && receipt ? (
-        <motion.div
-          className="completed-modal-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22 }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) onClose();
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="service-done-title"
-        >
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title={onSubmitReview && !submitted ? "How was your visit?" : "Your receipt"}
+      subtitle={[receipt.salonName, completedAt].filter(Boolean).join(", ")}
+    >
+      {onSubmitReview ? (
+        submitted ? (
           <motion.div
-            className="completed-modal-card"
-            initial={{ opacity: 0, y: 34, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 24, scale: 0.96 }}
-            transition={{ duration: 0.34, ease: EASE_CALM }}
+            className="review-thanks"
+            initial={{ opacity: 0, scale: 0.97 }}
+            animate={{ opacity: 1, scale: 1 }}
           >
-            <button
-              type="button"
-              className="completed-modal-close"
-              onClick={onClose}
-              aria-label="Close receipt"
-            >
-              <CloseIcon size={18} />
-            </button>
-
-            <div className="completed-hero-band">
-              <motion.div
-                className="completed-check-ring"
-                initial={{ scale: 0.5, rotate: -18, opacity: 0 }}
-                animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                transition={{ ...SPRING_SNAPPY, delay: 0.08 }}
-              >
-                <CheckIcon size={28} />
-              </motion.div>
-              <span className="completed-kicker">Service Finished</span>
-              <h2 id="service-done-title">You&apos;re all done!</h2>
-              <p>
-                {receipt.salonName ?? "Thryve"}
-                {receipt.completedAt ? ` · ${formatDateTime(receipt.completedAt)}` : ""}
-              </p>
+            <div className="stars" role="img" aria-label={`Rated ${rating} out of 5`}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <StarIcon key={star} size={22} filled={star <= rating} />
+              ))}
             </div>
-
-            <div className="completed-body">
-              {/* Barber Row */}
-              {receipt.barberName ? (
-                <div className="completed-barber-row">
-                  {receipt.barberImageUrl ? (
-                    <img src={receipt.barberImageUrl} alt="" />
-                  ) : (
-                    <span className="completed-barber-avatar">
-                      {getInitials(receipt.barberName, "B")}
-                    </span>
-                  )}
-                  <div>
-                    <small>Served by</small>
-                    <strong>{receipt.barberName}</strong>
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Itemized Service Summary */}
-              <div className="completed-receipt-box">
-                <div className="completed-receipt-items">
-                  {receipt.serviceDetails && receipt.serviceDetails.length > 0 ? (
-                    receipt.serviceDetails.map((item, idx) => (
-                      <div className="completed-receipt-line" key={`${item.name}-${idx}`}>
-                        <span>
-                          {item.name}
-                          {item.kind === "ADDITIONAL" ? <em className="added-tag">Added</em> : null}
-                        </span>
-                        <strong className="tabular">{formatInr(item.price)}</strong>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="completed-receipt-line">
-                      <span>{receipt.services.join(" · ") || "Salon service"}</span>
-                      <strong className="tabular">
-                        {receipt.serviceTotal !== undefined ? formatInr(receipt.serviceTotal) : "—"}
-                      </strong>
-                    </div>
-                  )}
-                </div>
-
-                {receipt.serviceTotal !== undefined ? (
-                  <div className="completed-total-row">
-                    <span>Total amount</span>
-                    <strong className="tabular">{formatInr(receipt.serviceTotal)}</strong>
-                  </div>
-                ) : null}
-              </div>
-
-              {/* Interactive Review Section */}
-              {onSubmitReview ? (
-                <div className="completed-review-box">
-                  {submitted ? (
-                    <motion.div
-                      className="completed-review-thanks"
-                      initial={{ opacity: 0, scale: 0.96 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                    >
-                      <div className="review-stars-static" aria-label={`Rated ${rating} out of 5`}>
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <StarIcon key={star} size={20} filled={star <= rating} />
-                        ))}
-                      </div>
-                      <strong>Thank you for your feedback!</strong>
-                      {comment ? <p>&ldquo;{comment}&rdquo;</p> : null}
-                    </motion.div>
-                  ) : (
-                    <>
-                      <p className="review-prompt">How was your experience?</p>
-                      <div className="review-stars-row" role="radiogroup" aria-label="Rate your service">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <motion.button
-                            key={star}
-                            type="button"
-                            whileTap={{ scale: 0.86 }}
-                            whileHover={{ scale: 1.12 }}
-                            className={`review-star-btn ${star <= rating ? "is-active" : ""}`}
-                            aria-label={`${star} star${star === 1 ? "" : "s"}`}
-                            onClick={() => {
-                              triggerHaptic(5);
-                              setRating(star);
-                            }}
-                          >
-                            <StarIcon size={26} filled={star <= rating} />
-                          </motion.button>
-                        ))}
-                      </div>
-                      <textarea
-                        className="review-textarea"
-                        placeholder="Add a quick note about your barber or service (optional)"
-                        rows={2}
-                        maxLength={500}
-                        value={comment}
-                        onChange={(e) => setComment(e.target.value)}
-                      />
-                      {error ? <p className="review-error">{error}</p> : null}
-                      <button
-                        type="button"
-                        className="primary-button full-width"
-                        disabled={rating < 1 || submitting}
-                        onClick={() => void handleSubmit()}
-                      >
-                        {submitting ? "Submitting…" : "Submit Review"}
-                      </button>
-                    </>
-                  )}
-                </div>
-              ) : null}
-
-              <div className="completed-actions">
-                {onViewHistory ? (
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => {
-                      onClose();
-                      onViewHistory();
-                    }}
-                  >
-                    <HistoryIcon size={15} />
-                    <span>View History</span>
-                  </button>
-                ) : null}
-                <button type="button" className="secondary-button" onClick={onClose}>
-                  Done
-                </button>
-              </div>
-            </div>
+            <strong>Thank you for your feedback</strong>
+            {comment ? <p>{comment}</p> : null}
           </motion.div>
-        </motion.div>
+        ) : (
+          <div className="review">
+            <div className="stars" role="radiogroup" aria-label="Rate your service">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  role="radio"
+                  aria-checked={star === rating}
+                  className={star <= rating ? "is-active" : ""}
+                  aria-label={`${star} star${star === 1 ? "" : "s"}`}
+                  onClick={() => {
+                    triggerHaptic(5);
+                    setRating(star);
+                  }}
+                >
+                  <StarIcon size={32} filled={star <= rating} />
+                </button>
+              ))}
+            </div>
+            {rating > 0 ? (
+              <>
+                <textarea
+                  aria-label="Add a comment"
+                  placeholder="Add a comment (optional)"
+                  rows={2}
+                  maxLength={500}
+                  value={comment}
+                  onChange={(event) => setComment(event.target.value)}
+                />
+                {error ? <p className="field-error" role="alert">{error}</p> : null}
+                <button
+                  type="button"
+                  className="primary-button full-width"
+                  disabled={submitting}
+                  onClick={() => void handleSubmit()}
+                >
+                  {submitting ? "Sending…" : "Submit review"}
+                </button>
+              </>
+            ) : null}
+          </div>
+        )
       ) : null}
-    </AnimatePresence>
+
+      <ul className="line-items">
+        {lines.map((item, index) => (
+          <li key={`${item.name}-${index}`}>
+            <span>
+              {item.name}
+              {item.kind === "ADDITIONAL" ? <small>Added at the salon</small> : null}
+            </span>
+            {item.price !== undefined ? (
+              <strong className="tabular">{formatInr(item.price)}</strong>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {receipt.serviceTotal !== undefined ? (
+        <p className="line-total">
+          <span>Total</span>
+          <strong className="tabular">{formatInr(receipt.serviceTotal)}</strong>
+        </p>
+      ) : null}
+      <p className="fine-print tabular">
+        Token {formatToken(receipt.tokenNumber)}
+        {receipt.barberName ? `, served by ${receipt.barberName}` : ""}
+      </p>
+      <div className="button-row">
+        {onViewHistory ? (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => {
+              onClose();
+              onViewHistory();
+            }}
+          >
+            View history
+          </button>
+        ) : null}
+        <button type="button" className="secondary-button" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </BottomSheet>
   );
 }

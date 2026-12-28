@@ -45,13 +45,14 @@ describe("live queue tracking", () => {
     );
 
     expect(await screen.findByText("QR Studio A")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Called" })).toBeInTheDocument();
-    expect(screen.getByText("Called", { selector: ".status-indicator" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /#07/ })).toBeInTheDocument();
+    expect(screen.getByText("It's your turn")).toBeInTheDocument();
+    expect(screen.getByText("Assigned", { selector: ".status-pill" })).toBeInTheDocument();
     expect(screen.getByText("Alex Barber")).toBeInTheDocument();
     expect(screen.getByText("Signature Cut")).toBeInTheDocument();
-    expect(screen.getByText("Customers ahead").parentElement).toHaveTextContent("0");
-    expect(screen.getByText("5–10 mins")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Refresh Status" }));
+    // Queue figures no longer apply once a barber has been assigned.
+    expect(screen.queryByText("Estimated wait")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Refresh status" }));
     expect(queueApi.track).toHaveBeenCalledTimes(2);
 
     expect(screen.queryByRole("button", { name: "Add More Services" })).not.toBeInTheDocument();
@@ -89,8 +90,9 @@ describe("live queue tracking", () => {
     );
 
     expect(await screen.findByText("QR Studio A")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Called" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /#07/ })).toBeInTheDocument();
+    expect(screen.getByText("It's your turn")).toBeInTheDocument();
     expect(screen.getByText("Signature Cut")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Share Tracking Link/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Share Tracking Link/ })).toBeInTheDocument();
   });
 });

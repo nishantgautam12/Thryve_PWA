@@ -125,9 +125,11 @@ describe("active booking recovery", () => {
     vi.mocked(bookingLookupApi.findActiveVisit).mockResolvedValue({ visit });
     const user = open("/s/salon-a");
     await lookUp(user, "98765 43210");
-    expect(await screen.findByRole("heading", { name: "#3" })).toBeInTheDocument();
+    expect(await screen.findByText("You're in the queue")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /#09/ })).toBeInTheDocument();
     expect(bookingLookupApi.findActiveVisit).toHaveBeenCalledWith("salon-a", PHONE);
-    expect(screen.getByText("Waiting", { selector: ".status-indicator" })).toBeInTheDocument();
+    expect(screen.getByText("Position").parentElement).toHaveTextContent("3");
+    expect(screen.getByText("Waiting", { selector: ".status-pill" })).toBeInTheDocument();
     expect(screen.getByText(/20–25 min/)).toBeInTheDocument();
     expect(queueApi.join).not.toHaveBeenCalled();
   });
@@ -146,7 +148,7 @@ describe("active booking recovery", () => {
       lastCompletedVisit: { ...visit, status: "COMPLETED", queuePosition: null },
     });
     const user = open("/s/salon-a");
-    const book = await screen.findByRole("button", { name: "Book Your Turn" });
+    const book = await screen.findByRole("button", { name: "Join the queue" });
     await waitFor(() => expect(book).toBeEnabled());
     expect(screen.queryByRole("dialog", { name: "Enter your mobile number" })).not.toBeInTheDocument();
     await user.click(book);
@@ -158,7 +160,7 @@ describe("active booking recovery", () => {
     await lookUp(user, "9876543210");
     expect(await screen.findByText(/No active booking found for this number/)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Enter your mobile number" })).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Book Your Turn" }));
+    await user.click(screen.getByRole("button", { name: "Join the queue" }));
     expect(await screen.findByText("Service menu")).toBeInTheDocument();
     expect(JSON.parse(window.sessionStorage.getItem(JOURNEY_KEY) ?? "{}")).toMatchObject({ phone: PHONE });
   });
@@ -168,7 +170,7 @@ describe("active booking recovery", () => {
     await screen.findByPlaceholderText("10-digit mobile number");
     await user.click(screen.getByRole("button", { name: "Close panel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Book Your Turn" }));
+    await user.click(screen.getByRole("button", { name: "Join the queue" }));
     expect(await screen.findByText("Service menu")).toBeInTheDocument();
     expect(bookingLookupApi.findActiveVisit).not.toHaveBeenCalled();
   });
@@ -184,8 +186,8 @@ describe("active booking recovery", () => {
   it("does not prompt or allow booking while the session check is failing", async () => {
     vi.mocked(queueApi.myQueue).mockRejectedValue(new ApiError("NETWORK_ERROR", "Offline", 0));
     open("/s/salon-a");
-    expect(await screen.findByText(/Couldn't verify your saved queue entry/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Book Your Turn" })).toBeDisabled();
+    expect(await screen.findByText(/couldn't check whether you already have a booking/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Join the queue" })).toBeDisabled();
     expect(screen.queryByRole("dialog", { name: "Enter your mobile number" })).not.toBeInTheDocument();
   });
 
@@ -213,7 +215,7 @@ describe("active booking recovery", () => {
     vi.mocked(queueApi.join).mockRejectedValue(new ApiError("ACTIVE_VISIT_EXISTS", "x", 409));
     vi.mocked(bookingLookupApi.findActiveVisit).mockResolvedValue({ visit });
     open("/s/salon-a/confirmation");
-    expect(await screen.findByRole("region", { name: "Existing active booking" })).toHaveTextContent("#3");
+    expect(await screen.findByRole("region", { name: "Existing active booking" })).toHaveTextContent("#09");
     expect(bookingLookupApi.findActiveVisit).toHaveBeenCalledWith("salon-a", PHONE);
   });
 
@@ -223,8 +225,9 @@ describe("active booking recovery", () => {
     vi.mocked(queueApi.myQueue).mockResolvedValue({ visit });
     open("/s/salon-a/confirmation");
     const pass = await screen.findByRole("region", { name: "Existing active booking" });
-    expect(pass).toHaveTextContent("#3");
-    expect(pass).toHaveTextContent("20–25 mins");
+    expect(pass).toHaveTextContent("#09");
+    expect(pass).toHaveTextContent("Customers ahead2");
+    expect(pass).toHaveTextContent("20–25 min");
     expect(pass).toHaveTextContent("Waiting");
     expect(queueApi.join).toHaveBeenCalledOnce();
   });
@@ -235,7 +238,7 @@ describe("active booking recovery", () => {
     await user.click(await screen.findByRole("button", { name: /Booked on another browser/ }));
     vi.mocked(bookingLookupApi.findActiveVisit).mockResolvedValue({ visit });
     await lookUp(user, "9876543210");
-    expect(await screen.findByRole("heading", { name: "#3" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /#09/ })).toBeInTheDocument();
   });
 
   it("connects realtime with the saved token only when it belongs to the shown visit", async () => {
@@ -252,9 +255,10 @@ describe("active booking recovery", () => {
     vi.mocked(queueApi.myQueue).mockResolvedValue({ visit });
     vi.mocked(queueApi.track).mockResolvedValue({ visit: { ...visit, visitId: "visit-old", status: "COMPLETED" } });
     window.localStorage.setItem(TRACKING_KEY, "old-token");
-    const user = open("/s/salon-a/queue");
-    await user.click(await screen.findByRole("button", { name: "Share Tracking Link" }));
-    expect(await screen.findByText(/shareable tracking link is unavailable/)).toBeInTheDocument();
+    open("/s/salon-a/queue");
+    expect(await screen.findByRole("heading", { name: /#09/ })).toBeInTheDocument();
+    await waitFor(() => expect(queueApi.track).toHaveBeenCalledWith("old-token"));
+    expect(screen.queryByRole("button", { name: "Share Tracking Link" })).not.toBeInTheDocument();
     expect(io).not.toHaveBeenCalled();
   });
 });

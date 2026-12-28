@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeftIcon, ThryveWordmark, TicketIcon } from "../icons/Icons";
 
@@ -5,57 +6,38 @@ export function AppHeader({
   backTo,
   salonSlug,
   title,
-  queueTokenNumber,
-  queuePosition,
-  variant = "default",
+  action,
 }: {
   backTo?: string;
+  /** Adds the My Queue shortcut, for screens without the bottom navigation. */
   salonSlug?: string;
   title?: string;
-  queueTokenNumber?: number;
-  queuePosition?: number | null;
-  variant?: "default" | "overlay";
+  action?: ReactNode;
 }) {
   const navigate = useNavigate();
 
   return (
-    <header className={`app-header ${variant === "overlay" ? "app-header--overlay" : ""}`}>
+    <header className="app-header">
       <div className="header-main">
         <div className="header-identity">
           {backTo ? (
-            <button
-              className="header-back-btn"
-              type="button"
-              aria-label="Back"
-              onClick={() => navigate(backTo)}
-            >
-              <ArrowLeftIcon size={18} />
+            <button className="icon-button" type="button" aria-label="Back" onClick={() => navigate(backTo)}>
+              <ArrowLeftIcon size={20} />
             </button>
           ) : null}
-
-          {title && backTo ? (
-            <span className="header-context-title">{title}</span>
-          ) : (
-            <div className="brand-lockup">
-              <ThryveWordmark />
-            </div>
-          )}
+          {title ? <span className="header-title">{title}</span> : <ThryveWordmark />}
         </div>
-
         {salonSlug ? (
           <button
-            className={`header-queue-link ${queuePosition !== null && queuePosition !== undefined ? "has-token" : queueTokenNumber !== undefined ? "has-token" : ""}`}
+            className="header-queue-link"
             type="button"
             onClick={() => navigate(`/s/${encodeURIComponent(salonSlug)}/queue`)}
           >
-            <TicketIcon size={14} />
-            <span>
-              {queuePosition !== null && queuePosition !== undefined
-                ? `My Queue · #${queuePosition}`
-                : "My Queue"}
-            </span>
+            <TicketIcon size={16} />
+            <span>My Queue</span>
           </button>
         ) : null}
+        {action}
       </div>
     </header>
   );

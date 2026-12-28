@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { InfoCircleIcon, PhoneIcon } from "../../../components/icons/Icons";
+import { PhoneIcon } from "../../../components/icons/Icons";
 import { ApiError } from "../../../lib/api/client";
+import { getCustomerMessage } from "../../../lib/api/customer-message";
 import { triggerHaptic } from "../../../lib/haptics";
 import { normalizeIndianMobile } from "../../../lib/phone";
 import { isActiveVisitStatus, type TrackingVisit } from "../../../types/api";
@@ -12,16 +13,11 @@ const INVALID_PHONE_MESSAGE = "Enter a valid 10-digit Indian mobile number.";
 export type MobileLookupResult = { phone: string; visit: TrackingVisit | null };
 
 function getLookupErrorMessage(error: unknown): string {
-  if (!(error instanceof ApiError)) return "Something went wrong. Please try again.";
-  if (error.code === "INVALID_PHONE_NUMBER" || error.code === "VALIDATION_ERROR") {
-    return INVALID_PHONE_MESSAGE;
-  }
-  if (error.status === 429) {
-    return "Too many attempts from this connection. Please wait a few minutes and try again.";
-  }
-  // Status 0 covers offline, timeout and configuration errors, which already read clearly.
-  if (error.status === 0 || error.code === "SALON_NOT_FOUND") return error.message;
-  return "Booking lookup is temporarily unavailable. Try again shortly or ask the salon desk for help.";
+  if (error instanceof ApiError && error.code === "VALIDATION_ERROR") return INVALID_PHONE_MESSAGE;
+  return getCustomerMessage(
+    error,
+    "Booking lookup is temporarily unavailable. Try again shortly or ask the salon desk for help.",
+  );
 }
 
 export function MobileLookup({
@@ -109,10 +105,7 @@ export function MobileLookup({
       <button className="primary-button full-width" type="submit" disabled={pending}>
         {pending ? "Checking…" : "Continue"}
       </button>
-      <div className="privacy-note">
-        <InfoCircleIcon size={16} />
-        <p>We'll use your number only to find your booking and manage your queue.</p>
-      </div>
+      <p className="fine-print">We use your number only to find and manage your booking.</p>
     </form>
   );
 }

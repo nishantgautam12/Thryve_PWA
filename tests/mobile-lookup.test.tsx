@@ -34,8 +34,16 @@ describe("mobile lookup", () => {
     submit("098765 43210");
     await waitFor(() => expect(onResult).toHaveBeenCalledWith({ phone: "+919876543210", visit: null }));
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("http://localhost:3000/api/v1/public/salons/salon-a/my-queue/lookup");
+    expect(url).toBe("http://localhost:3000/api/v1/public/salons/salon-a/active-booking");
     expect(JSON.parse(String(init.body))).toEqual({ phone: "+919876543210" });
+  });
+
+  it("keeps the returned tracking token on this device without passing it on", async () => {
+    const visit = { status: "WAITING", tokenNumber: 4 };
+    fetchMock.mockResolvedValue(respond({ success: true, data: { visit, trackingToken: "tok", trackingPath: "/x" } }));
+    submit("9876543210");
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith({ phone: "+919876543210", visit }));
+    expect(window.localStorage.getItem("thryve:customer-tracking:salon-a")).toBe("tok");
   });
 
   it("does not treat a finished visit as active", async () => {

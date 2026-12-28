@@ -1,23 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="124" fill="#1D3B32" />
+  <rect width="512" height="512" rx="124" fill="#0d3f48" />
   <path
     d="M148 164h216"
-    stroke="#F5F4F0"
+    stroke="#ffffff"
     stroke-width="34"
     stroke-linecap="round"
   />
   <path
     d="M256 164v196"
-    stroke="#F5F4F0"
+    stroke="#ffffff"
     stroke-width="34"
     stroke-linecap="round"
   />
   <path
     d="M192 248c20-26 42-38 64-38s44 12 64 38"
     fill="none"
-    stroke="#9AB8AD"
+    stroke="#8fc4c8"
     stroke-width="26"
     stroke-linecap="round"
   />
-  <circle cx="256" cy="112" r="16" fill="#9AB8AD" />
+  <circle cx="256" cy="112" r="16" fill="#8fc4c8" />
 </svg>

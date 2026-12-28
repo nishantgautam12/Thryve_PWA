@@ -2,28 +2,27 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
-import { BottomNav } from "../../../components/layout/BottomNav";
 import { JourneySteps } from "../../../components/layout/JourneySteps";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
-import { FeedbackState } from "../../../components/feedback/FeedbackState";
-import { EASE_CALM, SPRING_SNAPPY, ScreenReveal } from "../../../components/motion/MotionPrimitives";
+import { LoadErrorState } from "../../../components/feedback/FeedbackState";
+import { EASE_CALM } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
-  CategoryFallbackIcon,
   CheckIcon,
-  ClockIcon,
   CloseIcon,
   SearchIcon,
-  SparkleIcon,
   TrashIcon,
 } from "../../../components/icons/Icons";
 import { ApiError } from "../../../lib/api/client";
+import { getCustomerMessage } from "../../../lib/api/customer-message";
+import { formatInr, formatMinutes } from "../../../lib/format";
 import { useJourney } from "../../../app/providers/JourneyProvider";
 import type { SalonService } from "../../../types/api";
 import { servicesApi } from "../api/services.api";
-import { getCategoryImage } from "../../../lib/media/salonMedia";
 import { triggerHaptic } from "../../../lib/haptics";
 
+/** Below this many services a search box is only noise. */
+const SEARCH_FROM = 9;
 const MAX_SELECTED_SERVICES = 10;
 
 function categoryMatches(serviceCategory: string, selectedCategory: string) {
@@ -122,19 +121,20 @@ export function ServicesPage() {
     journey.setSelectedIds([...journey.selectedIds, id]);
   }
 
+  function goToDetails() {
+    triggerHaptic(10);
+    navigate(`/s/${salonSlug}/details`);
+  }
+
   if (loading) {
     return (
-      <main className="screen service-screen">
-        <div className="phone-shell has-bottom-nav">
-          <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Services" />
-          <div className="service-loading" aria-label="Loading services" aria-busy="true">
-            <div className="skeleton-block skeleton-heading" />
-            <div className="skeleton-block skeleton-pills" />
-            <div className="skeleton-block skeleton-service" />
-            <div className="skeleton-block skeleton-service" />
-            <div className="skeleton-block skeleton-service" />
-          </div>
-          <BottomNav salonSlug={salonSlug} selectedCount={journey.selectedIds.length} />
+      <main className="screen">
+        <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Services" />
+        <div className="wrap page-body" aria-label="Loading services" aria-busy="true">
+          <div className="skeleton" style={{ height: 32, width: "58%" }} />
+          {[0, 1, 2, 3, 4].map((row) => (
+            <div className="skeleton" style={{ height: 72 }} key={row} />
+          ))}
         </div>
       </main>
     );
@@ -142,9 +142,9 @@ export function ServicesPage() {
 
   if (error) {
     return (
-      <FeedbackState
+      <LoadErrorState
         title="Services unavailable"
-        message={error.message}
+        message={getCustomerMessage(error, "We couldn't load the services. Please try again.")}
         retry={() => setRefresh((value) => value + 1)}
       />
     );
@@ -170,277 +170,189 @@ export function ServicesPage() {
 
   return (
     <main className="screen service-screen">
-      <div className="phone-shell service-shell has-bottom-nav has-floating-cta">
-        <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Services" />
+      <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Services" />
 
-        <div className="page-body service-body">
-          <JourneySteps current="services" />
+      <div className="wrap page-body reveal">
+        <JourneySteps current="services" />
+        <h1 className="page-title">What would you like today?</h1>
 
-          <ScreenReveal className="page-heading">
-            <h1>Select Services</h1>
-            <p>Choose one or more treatments for your visit.</p>
-          </ScreenReveal>
-
-          {services.length > 0 ? (
-            <div className="menu-search-bar">
-              <SearchIcon size={16} />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search haircuts, beard, facials…"
-                aria-label="Search salon services"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  className="search-clear-btn"
-                  aria-label="Clear search"
-                  onClick={() => setSearchQuery("")}
-                >
-                  <CloseIcon size={14} />
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-
-          {availableCategories.length > 1 ? (
-            <div className="category-pills" role="group" aria-label="Filter services">
-              {availableCategories.map((item) => {
-                const isActive = category === item;
-                return (
-                  <button
-                    type="button"
-                    key={item}
-                    className={`category-pill ${isActive ? "is-active" : ""}`}
-                    aria-pressed={isActive}
-                    onClick={() => chooseCategory(item)}
-                  >
-                    {isActive ? (
-                      <motion.span
-                        layoutId="activeCategoryPill"
-                        className="category-pill-bg"
-                        transition={SPRING_SNAPPY}
-                      />
-                    ) : null}
-                    <span className="category-pill-text">{item}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-
-          <div className="service-list">
-            {selectionMessage ? (
-              <p className="notice-banner is-warn" role="status">
-                {selectionMessage}
-              </p>
+        {services.length >= SEARCH_FROM ? (
+          <div className="search-bar">
+            <SearchIcon size={18} />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search services"
+              aria-label="Search salon services"
+            />
+            {searchQuery ? (
+              <button type="button" className="icon-button" aria-label="Clear search" onClick={() => setSearchQuery("")}>
+                <CloseIcon size={16} />
+              </button>
             ) : null}
-
-            {visible.length === 0 ? (
-              <div className="empty-state">
-                <span className="empty-state-icon" aria-hidden="true">
-                  <SparkleIcon size={20} />
-                </span>
-                <h2>
-                  {services.length
-                    ? searchQuery
-                      ? "No matching services"
-                      : "No services in this category"
-                    : "No services available"}
-                </h2>
-                <p>
-                  {services.length
-                    ? "Try another search or view the full service menu."
-                    : "This salon hasn't added any active services yet."}
-                </p>
-                {services.length ? (
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => {
-                      setSearchQuery("");
-                      chooseCategory("All");
-                    }}
-                  >
-                    Show all services
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              groupedServices.map((group) => (
-                <section className="menu-group" key={group.category || "all"}>
-                  {group.category ? (
-                    <div className="menu-group-header">
-                      <h2>{group.category}</h2>
-                      <span className="tabular">{group.items.length}</span>
-                    </div>
-                  ) : null}
-
-                  <div className="service-group-items">
-                    {group.items.map((service) => {
-                      const checked = journey.selectedIds.includes(service.id);
-                      return (
-                        <motion.button
-                          type="button"
-                          key={service.id}
-                          className={`service-row ${checked ? "is-selected" : ""}`}
-                          onClick={() => toggle(service.id)}
-                          aria-pressed={checked}
-                          whileTap={{ scale: 0.985 }}
-                          transition={{ duration: 0.12 }}
-                        >
-                          <div className="service-row-thumb">
-                            {!failedImages[service.id] ? (
-                              <img
-                                src={service.imageUrl || getCategoryImage(service.category)}
-                                alt=""
-                                loading="lazy"
-                                onError={() =>
-                                  setFailedImages((c) => ({ ...c, [service.id]: true }))
-                                }
-                              />
-                            ) : (
-                              <CategoryFallbackIcon category={service.category} size={18} />
-                            )}
-                          </div>
-
-                          <div className="service-row-copy">
-                            <span className="service-row-title">{service.name}</span>
-                            {service.description ? (
-                              <span className="service-row-desc">{service.description}</span>
-                            ) : null}
-                            <span className="service-row-meta tabular">
-                              {service.category ? `${service.category} · ` : ""}
-                              <ClockIcon size={11} />
-                              {service.estimatedDuration} mins
-                            </span>
-                          </div>
-
-                          <div className="service-row-end">
-                            <strong className="service-row-price tabular">₹{service.price}</strong>
-                            <motion.span
-                              className={`service-check-circle ${checked ? "is-checked" : ""}`}
-                              aria-hidden="true"
-                              animate={{ scale: checked ? 1 : 0.94 }}
-                              transition={SPRING_SNAPPY}
-                            >
-                              {checked ? <CheckIcon size={13} /> : null}
-                            </motion.span>
-                          </div>
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))
-            )}
           </div>
-        </div>
+        ) : null}
 
-        <div className="bottom-chrome-stack">
-          {/* Floating Selection Dock above Bottom Nav */}
-          <div className={`selection-dock ${selected.length > 0 ? "is-ready" : ""}`}>
-            <div className="selection-dock-summary">
-              <div className="selection-dock-count-row">
-                <strong className="tabular">
-                  {selected.length} Service{selected.length === 1 ? "" : "s"} Selected
-                </strong>
-                {selected.length > 0 ? (
-                  <button
-                    type="button"
-                    className="selection-review-trigger"
-                    onClick={() => setReviewSheetOpen(true)}
-                  >
-                    Review
-                  </button>
-                ) : null}
-              </div>
-              {selected.length > 0 ? (
-                <div className="selection-dock-totals tabular">
-                  <AnimatePresence mode="popLayout">
-                    <motion.span
-                      className="selection-dock-price"
-                      key={total}
-                      initial={{ y: 6, opacity: 0 }}
-                      animate={{ y: 0, opacity: 1 }}
-                      exit={{ y: -6, opacity: 0 }}
-                      transition={{ duration: 0.18, ease: EASE_CALM }}
-                    >
-                      {`₹${total}`}
-                    </motion.span>
-                  </AnimatePresence>
-                  <span className="selection-dock-duration">· {totalDuration} mins</span>
-                </div>
-              ) : (
-                <span className="selection-empty-hint">Tap any service above to add it</span>
-              )}
-            </div>
-
-            <motion.button
-              className="selection-continue-btn"
-              type="button"
-              disabled={selected.length === 0}
-              onClick={() => {
-                triggerHaptic(10);
-                navigate(`/s/${salonSlug}/details`);
-              }}
-              whileTap={{ scale: 0.97 }}
-            >
-              <span>Continue</span>
-              <ArrowRightIcon size={16} />
-            </motion.button>
-          </div>
-
-          <BottomNav salonSlug={salonSlug} selectedCount={selected.length} />
-        </div>
-
-        {/* Selected Services Review Bottom Sheet */}
-        <BottomSheet
-          open={reviewSheetOpen && selected.length > 0}
-          onClose={() => setReviewSheetOpen(false)}
-          title="Selected services"
-          subtitle={`${selected.length} ${selected.length === 1 ? "service" : "services"} · ${totalDuration} mins total`}
-        >
-          <div className="sheet-selected-list">
-            {selected.map((service) => (
-              <div className="sheet-selected-item" key={service.id}>
-                <div className="sheet-selected-copy">
-                  <strong>{service.name}</strong>
-                  <span className="tabular">
-                    {service.estimatedDuration} mins · ₹{service.price}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="sheet-remove-btn"
-                  aria-label={`Remove ${service.name}`}
-                  onClick={() => toggle(service.id)}
-                >
-                  <TrashIcon size={15} />
-                </button>
-              </div>
+        {serviceCategories.length > 1 ? (
+          <div className="category-pills" role="group" aria-label="Filter services">
+            {availableCategories.map((item) => (
+              <button
+                type="button"
+                key={item}
+                aria-pressed={category === item}
+                onClick={() => chooseCategory(item)}
+              >
+                {item}
+              </button>
             ))}
           </div>
-          <div className="sheet-selected-footer">
-            <div className="sheet-selected-total">
-              <span>Estimated total</span>
-              <strong className="tabular">₹{total}</strong>
-            </div>
-            <button
-              type="button"
-              className="primary-button full-width"
-              onClick={() => {
-                setReviewSheetOpen(false);
-                navigate(`/s/${salonSlug}/details`);
-              }}
-            >
-              <span>Continue to details</span>
-              <ArrowRightIcon size={16} />
-            </button>
+        ) : null}
+
+        {selectionMessage ? (
+          <p className="notice-banner is-warn" role="status">
+            {selectionMessage}
+          </p>
+        ) : null}
+
+        {visible.length === 0 ? (
+          <div className="empty-state">
+            <h2>
+              {services.length
+                ? searchQuery
+                  ? "No matching services"
+                  : "Nothing in this category"
+                : "No services yet"}
+            </h2>
+            <p>
+              {services.length
+                ? "Try another search or see everything the salon offers."
+                : "This salon hasn't added its services yet."}
+            </p>
+            {services.length ? (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => {
+                  setSearchQuery("");
+                  chooseCategory("All");
+                }}
+              >
+                Show all services
+              </button>
+            ) : null}
           </div>
-        </BottomSheet>
+        ) : (
+          groupedServices.map((group) => (
+            <section className="menu-group" key={group.category || "all"}>
+              {group.category && category === "All" ? <h2>{group.category}</h2> : null}
+              <div className="option-list">
+                {group.items.map((service) => {
+                  const checked = journey.selectedIds.includes(service.id);
+                  return (
+                    <button
+                      type="button"
+                      key={service.id}
+                      className="option"
+                      onClick={() => toggle(service.id)}
+                      aria-pressed={checked}
+                    >
+                      {service.imageUrl && !failedImages[service.id] ? (
+                        <img
+                          src={service.imageUrl}
+                          alt=""
+                          loading="lazy"
+                          onError={() => setFailedImages((c) => ({ ...c, [service.id]: true }))}
+                        />
+                      ) : null}
+                      <span className="menu-copy">
+                        <strong>{service.name}</strong>
+                        {service.description ? <span>{service.description}</span> : null}
+                        <small className="tabular">{formatMinutes(service.estimatedDuration)}</small>
+                      </span>
+                      <span className="menu-price tabular">{formatInr(service.price)}</span>
+                      <span className="option-check" aria-hidden="true">
+                        <CheckIcon size={15} strokeWidth={2.6} />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))
+        )}
       </div>
+
+      <div className="dock">
+        <div className="dock-inner dock-split">
+          {selected.length > 0 ? (
+            <button type="button" className="dock-summary" onClick={() => setReviewSheetOpen(true)}>
+              <span className="dock-total tabular">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.strong
+                    key={total}
+                    initial={{ y: 8, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: -8, opacity: 0 }}
+                    transition={{ duration: 0.18, ease: EASE_CALM }}
+                  >
+                    {formatInr(total)}
+                  </motion.strong>
+                </AnimatePresence>
+                <span>{formatMinutes(totalDuration)}</span>
+              </span>
+              <span className="dock-review">
+                {selected.length} {selected.length === 1 ? "service" : "services"} selected
+              </span>
+            </button>
+          ) : (
+            <p className="dock-hint">Tap a service to add it</p>
+          )}
+          <button
+            className="primary-button"
+            type="button"
+            disabled={selected.length === 0}
+            onClick={goToDetails}
+          >
+            <span>Continue</span>
+            <ArrowRightIcon size={18} />
+          </button>
+        </div>
+      </div>
+
+      <BottomSheet
+        open={reviewSheetOpen && selected.length > 0}
+        onClose={() => setReviewSheetOpen(false)}
+        title="Your selection"
+      >
+        <ul className="line-items">
+          {selected.map((service) => (
+            <li key={service.id}>
+              <span>
+                {service.name}
+                <small className="tabular">{formatMinutes(service.estimatedDuration)}</small>
+              </span>
+              <strong className="tabular">{formatInr(service.price)}</strong>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`Remove ${service.name}`}
+                onClick={() => toggle(service.id)}
+              >
+                <TrashIcon size={18} />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="line-total">
+          <span>Total, {formatMinutes(totalDuration)}</span>
+          <strong className="tabular">{formatInr(total)}</strong>
+        </p>
+        <button type="button" className="primary-button full-width" onClick={goToDetails}>
+          <span>Continue to details</span>
+          <ArrowRightIcon size={18} />
+        </button>
+      </BottomSheet>
     </main>
   );
 }
