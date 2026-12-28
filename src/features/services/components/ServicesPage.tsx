@@ -10,6 +10,7 @@ import {
   ArrowRightIcon,
   CheckIcon,
   CloseIcon,
+  PlusIcon,
   SearchIcon,
   TrashIcon,
 } from "../../../components/icons/Icons";
@@ -131,10 +132,10 @@ export function ServicesPage() {
       <main className="screen">
         <AppHeader backTo={`/s/${salonSlug}`} salonSlug={salonSlug} title="Services" />
         <div className="wrap page-body" aria-label="Loading services" aria-busy="true">
-          <div className="skeleton" style={{ height: 32, width: "58%" }} />
-          {[0, 1, 2, 3, 4].map((row) => (
-            <div className="skeleton" style={{ height: 72 }} key={row} />
-          ))}
+          <div className="skeleton" style={{ height: 32, width: "70%" }} />
+          <div className="skeleton" style={{ height: 44 }} />
+          <div className="skeleton" style={{ height: 252 }} />
+          <div className="skeleton" style={{ height: 168 }} />
         </div>
       </main>
     );
@@ -174,7 +175,10 @@ export function ServicesPage() {
 
       <div className="wrap page-body reveal">
         <JourneySteps current="services" />
-        <h1 className="page-title">What would you like today?</h1>
+        <div className="page-heading">
+          <h1 className="page-title">What would you like today?</h1>
+          <p>Choose as many as you need for one visit.</p>
+        </div>
 
         {services.length >= SEARCH_FROM ? (
           <div className="search-bar">
@@ -195,7 +199,7 @@ export function ServicesPage() {
         ) : null}
 
         {serviceCategories.length > 1 ? (
-          <div className="category-pills" role="group" aria-label="Filter services">
+          <div className="category-tabs" role="group" aria-label="Filter services">
             {availableCategories.map((item) => (
               <button
                 type="button"
@@ -246,7 +250,7 @@ export function ServicesPage() {
           groupedServices.map((group) => (
             <section className="menu-group" key={group.category || "all"}>
               {group.category && category === "All" ? <h2>{group.category}</h2> : null}
-              <div className="option-list">
+              <div className="panel">
                 {group.items.map((service) => {
                   const checked = journey.selectedIds.includes(service.id);
                   return (
@@ -265,14 +269,16 @@ export function ServicesPage() {
                           onError={() => setFailedImages((c) => ({ ...c, [service.id]: true }))}
                         />
                       ) : null}
-                      <span className="menu-copy">
+                      <span className="row-copy">
                         <strong>{service.name}</strong>
-                        {service.description ? <span>{service.description}</span> : null}
-                        <small className="tabular">{formatMinutes(service.estimatedDuration)}</small>
+                        <span className="option-meta tabular">
+                          <b>{formatInr(service.price)}</b>
+                          <span>{formatMinutes(service.estimatedDuration)}</span>
+                        </span>
+                        {service.description ? <small>{service.description}</small> : null}
                       </span>
-                      <span className="menu-price tabular">{formatInr(service.price)}</span>
                       <span className="option-check" aria-hidden="true">
-                        <CheckIcon size={15} strokeWidth={2.6} />
+                        {checked ? <CheckIcon size={18} strokeWidth={2.4} /> : <PlusIcon size={18} strokeWidth={2} />}
                       </span>
                     </button>
                   );
@@ -283,42 +289,43 @@ export function ServicesPage() {
         )}
       </div>
 
-      <div className="dock">
-        <div className="dock-inner dock-split">
-          {selected.length > 0 ? (
-            <button type="button" className="dock-summary" onClick={() => setReviewSheetOpen(true)}>
-              <span className="dock-total tabular">
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.strong
-                    key={total}
-                    initial={{ y: 8, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    exit={{ y: -8, opacity: 0 }}
-                    transition={{ duration: 0.18, ease: EASE_CALM }}
-                  >
-                    {formatInr(total)}
-                  </motion.strong>
-                </AnimatePresence>
-                <span>{formatMinutes(totalDuration)}</span>
-              </span>
-              <span className="dock-review">
-                {selected.length} {selected.length === 1 ? "service" : "services"} selected
-              </span>
-            </button>
-          ) : (
-            <p className="dock-hint">Tap a service to add it</p>
-          )}
-          <button
-            className="primary-button"
-            type="button"
-            disabled={selected.length === 0}
-            onClick={goToDetails}
+      <AnimatePresence>
+        {selected.length > 0 ? (
+          <motion.div
+            className="basket"
+            initial={{ y: 40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 40, opacity: 0 }}
+            transition={{ duration: 0.28, ease: EASE_CALM }}
           >
-            <span>Continue</span>
-            <ArrowRightIcon size={18} />
-          </button>
-        </div>
-      </div>
+            <div className="basket-inner on-dark">
+              <button type="button" className="basket-summary" onClick={() => setReviewSheetOpen(true)}>
+                <span className="basket-total tabular">
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.strong
+                      key={total}
+                      initial={{ y: 8, opacity: 0 }}
+                      animate={{ y: 0, opacity: 1 }}
+                      exit={{ y: -8, opacity: 0 }}
+                      transition={{ duration: 0.18, ease: EASE_CALM }}
+                    >
+                      {formatInr(total)}
+                    </motion.strong>
+                  </AnimatePresence>
+                  <span>{formatMinutes(totalDuration)}</span>
+                </span>
+                <span className="basket-count">
+                  {selected.length} {selected.length === 1 ? "service" : "services"} selected
+                </span>
+              </button>
+              <button className="primary-button" type="button" onClick={goToDetails}>
+                <span>Continue</span>
+                <ArrowRightIcon size={18} />
+              </button>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <BottomSheet
         open={reviewSheetOpen && selected.length > 0}

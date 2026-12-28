@@ -24,10 +24,13 @@ export function MobileLookup({
   salonSlug,
   initialPhone = "",
   onResult,
+  onSkip,
 }: {
   salonSlug: string;
   initialPhone?: string;
   onResult: (result: MobileLookupResult) => void;
+  /** Offers a way past the question for people who have never booked here. */
+  onSkip?: () => void;
 }) {
   const [phone, setPhone] = useState(initialPhone);
   const [pending, setPending] = useState(false);
@@ -105,7 +108,12 @@ export function MobileLookup({
       <button className="primary-button full-width" type="submit" disabled={pending}>
         {pending ? "Checking…" : "Continue"}
       </button>
-      <p className="fine-print">We use your number only to find and manage your booking.</p>
+      {onSkip ? (
+        <button className="text-button full-width" type="button" disabled={pending} onClick={onSkip}>
+          I haven't booked yet
+        </button>
+      ) : null}
+      <p className="fine-print is-centered">We use your number only to find and manage your booking.</p>
     </form>
   );
 }

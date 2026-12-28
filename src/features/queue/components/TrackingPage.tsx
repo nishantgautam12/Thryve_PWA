@@ -5,14 +5,14 @@ import { io } from "socket.io-client";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { BottomNav } from "../../../components/layout/BottomNav";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
+import { MirrorMark } from "../../../components/brand/Mirror";
 import { LoadErrorState } from "../../../components/feedback/FeedbackState";
 import { ServiceCompletedModal, type CompletedReceiptData } from "./ServiceCompletedModal";
 import { QueueAlertsCard } from "./QueueAlertsCard";
-import { QueuePass } from "./QueuePass";
+import { LiveQueue } from "./QueuePass";
 import { EASE_CALM, ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
-  EmptyQueueIllustration,
   RefreshIcon,
   ShareIcon,
 } from "../../../components/icons/Icons";
@@ -20,6 +20,7 @@ import { ApiError, API_BASE_URL } from "../../../lib/api/client";
 import { getCustomerMessage } from "../../../lib/api/customer-message";
 import { formatClock, formatInr } from "../../../lib/format";
 import { useReconnect } from "../../../lib/useOnline";
+import { useThemeColor } from "../../../lib/useThemeColor";
 import { MobileLookup, type MobileLookupResult } from "../../customer/components/MobileLookup";
 import { isActiveVisitStatus, type TrackingVisit } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
@@ -30,17 +31,6 @@ import { getInitials } from "../../../lib/media/salonMedia";
 import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
 import { triggerHaptic } from "../../../lib/haptics";
 import { hasPushConsent, syncPushTokenForVisit } from "../../../lib/notifications/customer-push";
-
-/** Carries the stage colour into the phone's status bar while My Queue is open. */
-function useThemeColor(color: string | null) {
-  useEffect(() => {
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (!meta || !color) return;
-    const previous = meta.getAttribute("content") ?? "";
-    meta.setAttribute("content", color);
-    return () => meta.setAttribute("content", previous);
-  }, [color]);
-}
 
 const SKIPPED_SHOWN_FOR_MS = 12 * 60 * 60 * 1000;
 
@@ -64,18 +54,18 @@ async function findSkippedVisit(salonSlug: string, token: string): Promise<Track
 
 function TrackingSkeleton() {
   return (
-    <main className="screen tracking-screen" aria-label="Loading queue status" aria-busy="true">
-      <div className="stage is-loading">
-        <div className="stage-inner">
-          <div className="skeleton" style={{ height: 24, width: "46%" }} />
-          <div className="skeleton" style={{ height: 84, width: "58%" }} />
-          <div className="skeleton" style={{ height: 24, width: "38%" }} />
-          <div className="skeleton" style={{ height: 76 }} />
+    <main className="screen duo" aria-label="Loading queue status" aria-busy="true">
+      <div className="stage on-dark" data-state="waiting">
+        <div className="stage-inner is-loading">
+          <div className="skeleton" style={{ height: 30, width: "56%" }} />
+          <div className="skeleton is-arch" />
+          <div className="skeleton" style={{ height: 64 }} />
         </div>
       </div>
-      <div className="wrap page-body">
-        <div className="skeleton" style={{ height: 64 }} />
-        <div className="skeleton" style={{ height: 110 }} />
+      <div className="duo-main">
+        <div className="wrap page-body">
+          <div className="skeleton" style={{ height: 150 }} />
+        </div>
       </div>
     </main>
   );
@@ -301,7 +291,7 @@ export function TrackingPage() {
         <AppHeader backTo={`/s/${salonSlug}`} title="My Queue" />
         <div className="wrap page-body is-middle">
           <ScreenReveal className="empty-state">
-            <EmptyQueueIllustration />
+            <MirrorMark />
             <h1>No active booking</h1>
             <p>You're not in the queue at this salon right now.</p>
             {lookupMessage ? (
@@ -423,8 +413,8 @@ export function TrackingPage() {
   }
 
   return (
-    <main className="screen tracking-screen">
-      <section className="stage" data-state={state} aria-label="Your place in the queue">
+    <main className="screen duo">
+      <section className={isLive && state !== "assigned" ? "stage on-dark" : "stage"} data-state={state} aria-label="Your place in the queue">
         <AppHeader
           backTo={visit.salon ? `/s/${visit.salon.slug}` : undefined}
           title={visit.salon?.name ?? "My Queue"}
@@ -458,11 +448,11 @@ export function TrackingPage() {
               </motion.div>
             </AnimatePresence>
           </div>
-          <QueuePass as="h1" visit={visit} name={getBookedName(visit.tokenNumber, visit.joinedAt)} />
+          <LiveQueue visit={visit} name={getBookedName(visit.tokenNumber, visit.joinedAt)} />
         </div>
       </section>
 
-      <div className="tracking-details">
+      <div className="duo-main">
         <div className="wrap page-body reveal">
           {error ? (
             <p className="notice-banner is-warn" role="status">
@@ -475,30 +465,34 @@ export function TrackingPage() {
             </p>
           ) : null}
 
-          {visit.status === "COMPLETED" ? (
-            <button
-              type="button"
-              className="primary-button full-width"
-              onClick={() => {
-                triggerHaptic(6);
-                setCompletedModalOpen(true);
-              }}
-            >
-              {visit.review ? "View receipt" : "Receipt and review"}
-            </button>
-          ) : null}
-          {!isLive && resolvedSalonSlug ? (
-            <button
-              type="button"
-              className="secondary-button full-width"
-              onClick={() => navigate(`/s/${encodeURIComponent(resolvedSalonSlug)}/services`)}
-            >
-              Book again
-            </button>
-          ) : null}
+          {isLive ? null : (
+            <div className="action-stack">
+              {visit.status === "COMPLETED" ? (
+                <button
+                  type="button"
+                  className="primary-button full-width"
+                  onClick={() => {
+                    triggerHaptic(6);
+                    setCompletedModalOpen(true);
+                  }}
+                >
+                  {visit.review ? "View receipt" : "Receipt and review"}
+                </button>
+              ) : null}
+              {resolvedSalonSlug ? (
+                <button
+                  type="button"
+                  className="secondary-button full-width"
+                  onClick={() => navigate(`/s/${encodeURIComponent(resolvedSalonSlug)}/services`)}
+                >
+                  Book again
+                </button>
+              ) : null}
+            </div>
+          )}
 
-          {visit.assignedBarber ? (
-            <section className="barber-row" aria-label="Your barber">
+          {visit.assignedBarber && !isLive ? (
+            <section className="panel barber-row" aria-label="Your barber">
               {visit.assignedBarber.profileImageUrl && !avatarFailed ? (
                 <img
                   className="avatar"
@@ -523,29 +517,31 @@ export function TrackingPage() {
               <div className="section-heading">
                 <h2 id="visit-services">Your services</h2>
               </div>
-              <ul className="line-items">
-                {visit.serviceDetails?.length
-                  ? visit.serviceDetails.map((service, index) => (
-                      <li key={`${service.name}-${index}`}>
-                        <span>
-                          {service.name}
-                          {service.kind === "ADDITIONAL" ? <small>Added at the salon</small> : null}
-                        </span>
-                        <strong className="tabular">{formatInr(service.price)}</strong>
-                      </li>
-                    ))
-                  : visit.services.map((service, index) => (
-                      <li key={`${service}-${index}`}>
-                        <span>{service}</span>
-                      </li>
-                    ))}
-              </ul>
-              {visit.serviceTotal !== undefined ? (
-                <p className="line-total">
-                  <span>Total</span>
-                  <strong className="tabular">{formatInr(visit.serviceTotal)}</strong>
-                </p>
-              ) : null}
+              <div className="panel receipt">
+                <ul className="line-items">
+                  {visit.serviceDetails?.length
+                    ? visit.serviceDetails.map((service, index) => (
+                        <li key={`${service.name}-${index}`}>
+                          <span>
+                            {service.name}
+                            {service.kind === "ADDITIONAL" ? <small>Added at the salon</small> : null}
+                          </span>
+                          <strong className="tabular">{formatInr(service.price)}</strong>
+                        </li>
+                      ))
+                    : visit.services.map((service, index) => (
+                        <li key={`${service}-${index}`}>
+                          <span>{service}</span>
+                        </li>
+                      ))}
+                </ul>
+                {visit.serviceTotal !== undefined ? (
+                  <p className="line-total">
+                    <span>Total</span>
+                    <strong className="tabular">{formatInr(visit.serviceTotal)}</strong>
+                  </p>
+                ) : null}
+              </div>
             </section>
           ) : null}
 

@@ -144,25 +144,27 @@ export function ServiceCompletedModal({
         )
       ) : null}
 
-      <ul className="line-items">
-        {lines.map((item, index) => (
-          <li key={`${item.name}-${index}`}>
-            <span>
-              {item.name}
-              {item.kind === "ADDITIONAL" ? <small>Added at the salon</small> : null}
-            </span>
-            {item.price !== undefined ? (
-              <strong className="tabular">{formatInr(item.price)}</strong>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      {receipt.serviceTotal !== undefined ? (
-        <p className="line-total">
-          <span>Total</span>
-          <strong className="tabular">{formatInr(receipt.serviceTotal)}</strong>
-        </p>
-      ) : null}
+      <div className="receipt">
+        <ul className="line-items">
+          {lines.map((item, index) => (
+            <li key={`${item.name}-${index}`}>
+              <span>
+                {item.name}
+                {item.kind === "ADDITIONAL" ? <small>Added at the salon</small> : null}
+              </span>
+              {item.price !== undefined ? (
+                <strong className="tabular">{formatInr(item.price)}</strong>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {receipt.serviceTotal !== undefined ? (
+          <p className="line-total">
+            <span>Total</span>
+            <strong className="tabular">{formatInr(receipt.serviceTotal)}</strong>
+          </p>
+        ) : null}
+      </div>
       <p className="fine-print tabular">
         Token {formatToken(receipt.tokenNumber)}
         {receipt.barberName ? `, served by ${receipt.barberName}` : ""}

@@ -1,4 +1,5 @@
-import { AlertCircleIcon, RefreshIcon, ThryveWordmark } from "../icons/Icons";
+import { MirrorMark } from "../brand/Mirror";
+import { ThryveWordmark } from "../icons/Icons";
 import { useReconnect } from "../../lib/useOnline";
 
 export function FeedbackState({
@@ -6,31 +7,39 @@ export function FeedbackState({
   message,
   retry,
   action,
+  lit = false,
 }: {
   title: string;
   message: string;
   retry?: () => void;
   action?: { label: string; onClick: () => void };
+  /** Lights the mark, for messages that aren't about something going wrong. */
+  lit?: boolean;
 }) {
   return (
     <main className="feedback-page">
       <ThryveWordmark />
-      <div className="feedback-body">
-        <span className="feedback-icon" aria-hidden="true">
-          <AlertCircleIcon size={24} />
-        </span>
+      <div className="feedback-body reveal">
+        <MirrorMark lit={lit} />
         <h1>{title}</h1>
         <p>{message}</p>
-        {retry ? (
-          <button className="primary-button full-width" type="button" onClick={retry}>
-            <RefreshIcon size={16} />
-            <span>Try Again</span>
-          </button>
-        ) : null}
-        {action ? (
-          <button className="text-button full-width" type="button" onClick={action.onClick}>
-            {action.label}
-          </button>
+        {retry || action ? (
+          <div className="action-stack">
+            {retry ? (
+              <button className="primary-button full-width" type="button" onClick={retry}>
+                Try Again
+              </button>
+            ) : null}
+            {action ? (
+              <button
+                className={`${retry ? "text-button" : "primary-button"} full-width`}
+                type="button"
+                onClick={action.onClick}
+              >
+                {action.label}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </main>

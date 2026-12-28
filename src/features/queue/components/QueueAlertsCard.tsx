@@ -129,7 +129,7 @@ export function QueueAlertsCard({ visit, deepLink, message }: QueueAlertsCardPro
           : "Get a nudge as your turn approaches.");
 
   return (
-    <section className="alerts-row" aria-label="Turn alerts">
+    <section className="panel alerts-row" aria-label="Turn alerts">
       <p>
         <strong>Turn alerts</strong>
         <small role={message ? "status" : undefined}>{hint}</small>

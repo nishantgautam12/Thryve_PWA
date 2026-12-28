@@ -82,6 +82,7 @@ export function DetailsPage() {
   const [name, setName] = useState(journey.customerName);
   const [phone, setPhone] = useState(journey.phone);
   const [notes, setNotes] = useState(journey.notes);
+  const [startedWithNote] = useState(() => Boolean(journey.notes));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [existingQueueCheck, setExistingQueueCheck] = useState(false);
   const [existingQueueError, setExistingQueueError] = useState("");
@@ -268,7 +269,10 @@ export function DetailsPage() {
       <form className="screen-form" onSubmit={submit} noValidate>
         <div className="wrap page-body reveal">
           <JourneySteps current="details" />
-          <h1 className="page-title">Who's joining the queue?</h1>
+          <div className="page-heading">
+            <h1 className="page-title">Who's joining the queue?</h1>
+            <p>Just a name and a mobile number.</p>
+          </div>
 
           {loadError ? (
             <p className="notice-banner is-error" role="alert">
@@ -362,7 +366,7 @@ export function DetailsPage() {
             ) : servicesLoading ? (
               <div className="skeleton" style={{ height: 88 }} />
             ) : (
-              <>
+              <div className="panel receipt">
                 {servicesMissing ? (
                   <p className="notice-banner is-warn" role="alert">
                     Some services you picked are no longer offered. Tap Edit to update your selection.
@@ -380,23 +384,15 @@ export function DetailsPage() {
                   <span className="tabular">Total, about {formatMinutes(selectedDuration)}</span>
                   <strong className="tabular">{formatInr(selectedTotal)}</strong>
                 </p>
-              </>
+              </div>
             )}
           </section>
 
-          <details className="more-options">
-            <summary>Add a note or alert preferences</summary>
-            <div className="form-stack">
-              <label className="field-group">
-                <span className="field-label">Note for the salon</span>
-                <textarea
-                  value={notes}
-                  onChange={(event) => updateCustomerDetails({ notes: event.target.value })}
-                  placeholder="For example, a preferred barber or style"
-                  maxLength={500}
-                  rows={3}
-                />
-              </label>
+          <section aria-label="Staying in touch">
+            <div className="section-heading">
+              <h2>Staying in touch</h2>
+            </div>
+            <div className="panel">
               {pushAvailability === "available" ? (
                 <label className="switch-row">
                   <span>
@@ -454,6 +450,20 @@ export function DetailsPage() {
                 />
               </label>
             </div>
+          </section>
+
+          <details className="more-options" open={startedWithNote}>
+            <summary>Add a note for the salon</summary>
+            <label className="field-group">
+              <span className="field-label">Note for the salon</span>
+              <textarea
+                value={notes}
+                onChange={(event) => updateCustomerDetails({ notes: event.target.value })}
+                placeholder="For example, a preferred barber or style"
+                maxLength={500}
+                rows={3}
+              />
+            </label>
           </details>
         </div>
 

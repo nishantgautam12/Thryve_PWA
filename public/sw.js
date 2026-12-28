@@ -1,7 +1,7 @@
 importScripts("/firebase-messaging-sw.js");
 
-const CACHE = "thryve-app-shell-v2";
-const APP_SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/icons/icon.svg", "/thryve-wordmark.png"];
+const CACHE = "thryve-app-shell-v3";
+const APP_SHELL = ["/", "/offline.html", "/manifest.webmanifest", "/icons/icon.svg", "/thryve-wordmark.png", "/fonts/instrument-sans-latin.woff2", "/fonts/instrument-sans-latin-ext.woff2"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(APP_SHELL)));

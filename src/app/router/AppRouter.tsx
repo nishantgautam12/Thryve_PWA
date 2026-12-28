@@ -52,6 +52,7 @@ export function AppRouter() {
             path="/"
             element={
               <FeedbackState
+                lit
                 title="Open a salon link"
                 message="Use the QR code or shared Thryve link for your salon to join its queue."
               />

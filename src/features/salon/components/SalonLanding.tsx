@@ -25,9 +25,12 @@ import {
   ChevronRightIcon,
   InfoCircleIcon,
   MailIcon,
+  MapPinIcon,
   PhoneIcon,
+  PlusIcon,
 } from "../../../components/icons/Icons";
 import { getInitials } from "../../../lib/media/salonMedia";
+import { useThemeColor } from "../../../lib/useThemeColor";
 import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
 import { triggerHaptic } from "../../../lib/haptics";
 import { savePushConsent } from "../../../lib/notifications/customer-push";
@@ -110,16 +113,31 @@ function getQueueStatusMessage(status: QueueAvailability["status"]) {
   }
 }
 
+/** How busy the floor feels, from people waiting per barber on duty. */
+function getMood({ waitingCount, activeBarbers }: QueueAvailability) {
+  if (waitingCount === 0) return { level: 1, label: "Nobody waiting" };
+  const perBarber = waitingCount / Math.max(1, activeBarbers);
+  if (perBarber <= 1) return { level: 1, label: "Quiet right now" };
+  if (perBarber <= 2.5) return { level: 2, label: "Steady right now" };
+  return { level: 3, label: "Busy right now" };
+}
+
 function SalonLandingSkeleton() {
   return (
-    <main className="screen">
-      <AppHeader />
-      <div className="wrap page-body" aria-label="Loading salon details" aria-busy="true">
-        <div className="skeleton" style={{ height: 200 }} />
-        <div className="skeleton" style={{ height: 34, width: "64%" }} />
-        <div className="skeleton" style={{ height: 96 }} />
-        <div className="skeleton" style={{ height: 64 }} />
-        <div className="skeleton" style={{ height: 64 }} />
+    <main className="screen duo" aria-label="Loading salon details" aria-busy="true">
+      <div className="hero on-dark">
+        <AppHeader />
+        <div className="hero-copy">
+          <div className="skeleton" style={{ height: 40, width: "70%" }} />
+          <div className="skeleton" style={{ height: 20, width: "44%" }} />
+        </div>
+      </div>
+      <div className="duo-main">
+        <div className="wrap page-body landing-body is-lapped">
+          <div className="skeleton is-raised" style={{ height: 148 }} />
+          <div className="skeleton" style={{ height: 24, width: "34%" }} />
+          <div className="skeleton" style={{ height: 220 }} />
+        </div>
       </div>
     </main>
   );
@@ -336,6 +354,8 @@ export function SalonLanding() {
     };
   }, [salonSlug]);
 
+  useThemeColor(error ? null : "#1f090f");
+
   if (loading) return <SalonLandingSkeleton />;
   if (error) {
     const reload = () => setRefresh((value) => value + 1);
@@ -377,70 +397,80 @@ export function SalonLanding() {
     navigate(`/s/${salonSlug}/services`);
   }
 
+  const mood = queue.acceptingEntries ? getMood(queue) : null;
+
   return (
-    <main className="screen landing-screen">
-      <AppHeader
-        action={
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Salon hours and contact"
-            onClick={() => setInfoSheetOpen(true)}
-          >
-            <InfoCircleIcon size={21} />
-          </button>
-        }
-      />
+    <main className="screen duo landing-screen">
+      <section
+        className={`hero on-dark ${activeVisit ? "is-short" : ""}`}
+        aria-label={salon.name}
+      >
+        <SalonGalleryDeck images={photos} salonName={salon.name} />
+        <AppHeader
+          action={
+            <button
+              type="button"
+              className="icon-button is-glass"
+              aria-label="Salon hours and contact"
+              onClick={() => setInfoSheetOpen(true)}
+            >
+              <InfoCircleIcon size={21} />
+            </button>
+          }
+        />
+        <ScreenReveal className="hero-copy">
+          {salon.logoUrl && !failedImages["logo"] ? (
+            <img
+              className="salon-logo"
+              src={salon.logoUrl}
+              alt=""
+              onError={() => setFailedImages((c) => ({ ...c, logo: true }))}
+            />
+          ) : null}
+          <h1 className={salon.name.length > 26 ? "is-long" : ""}>{salon.name}</h1>
+          <p className={`salon-status ${queue.acceptingEntries ? "is-open" : ""}`}>
+            <i aria-hidden="true" />
+            <span>{getStatusLabel(queue, salon)}</span>
+          </p>
+        </ScreenReveal>
+      </section>
 
-      <div className="wrap split page-body">
-        <ScreenReveal className="salon-intro">
-          {activeVisit ? null : <SalonGalleryDeck images={photos} salonName={salon.name} />}
-
-          <div className="salon-identity">
-            {salon.logoUrl && !failedImages["logo"] ? (
-              <img
-                className="salon-logo"
-                src={salon.logoUrl}
-                alt=""
-                onError={() => setFailedImages((c) => ({ ...c, logo: true }))}
-              />
-            ) : (
-              <span className="salon-logo" aria-hidden="true">
-                {getInitials(salon.name)}
-              </span>
-            )}
-            <div>
-              <h1>{salon.name}</h1>
-              <p className={`salon-status ${queue.acceptingEntries ? "is-open" : ""}`}>
-                <i aria-hidden="true" />
-                {getStatusLabel(queue, salon)}
-              </p>
-            </div>
-          </div>
-
+      <div className="duo-main">
+        <div className={`wrap page-body landing-body ${activeVisit || showsFigures ? "is-lapped" : ""}`}>
           {activeVisit ? (
-            <section className="pass-card" aria-label="Your current booking">
-              <QueuePass
-                visit={activeVisit}
-                name={getBookedName(activeVisit.tokenNumber, activeVisit.joinedAt)}
-              />
-            </section>
+            <ScreenReveal>
+              <section aria-label="Your current booking">
+                <QueuePass
+                  visit={activeVisit}
+                  name={getBookedName(activeVisit.tokenNumber, activeVisit.joinedAt)}
+                />
+              </section>
+            </ScreenReveal>
           ) : showsFigures ? (
-            <section className="queue-now" aria-label="Current queue">
-              <dl>
-                <div>
-                  <dt>{queue.waitingCount === 1 ? "person waiting" : "people waiting"}</dt>
-                  <dd className="tabular">{queue.waitingCount}</dd>
-                </div>
-                <div>
-                  <dt>{queue.activeBarbers === 1 ? "barber on duty" : "barbers on duty"}</dt>
-                  <dd className="tabular">{queue.activeBarbers}</dd>
-                </div>
-              </dl>
-              {queue.acceptingEntries ? (
-                <p>You'll see your estimated wait as soon as you join.</p>
-              ) : null}
-            </section>
+            <ScreenReveal>
+              <section className="floor" aria-label="Current queue">
+                {mood ? (
+                  <div className="floor-mood">
+                    <h2>{mood.label}</h2>
+                    <span className="mood-meter" data-level={mood.level} aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  </div>
+                ) : null}
+                <dl>
+                  <div>
+                    <dt>{queue.waitingCount === 1 ? "person waiting" : "people waiting"}</dt>
+                    <dd className="tabular">{queue.waitingCount}</dd>
+                  </div>
+                  <div>
+                    <dt>{queue.activeBarbers === 1 ? "barber on duty" : "barbers on duty"}</dt>
+                    <dd className="tabular">{queue.activeBarbers}</dd>
+                  </div>
+                </dl>
+              </section>
+            </ScreenReveal>
           ) : null}
 
           {trackingCheckError ? (
@@ -459,9 +489,7 @@ export function SalonLanding() {
           {pushPromptMessage ? (
             <p className="notice-banner" role="status">{pushPromptMessage}</p>
           ) : null}
-        </ScreenReveal>
 
-        <ScreenReveal delay={0.06} className="salon-offer">
           <section aria-labelledby="services-title">
             <div className="section-heading">
               <h2 id="services-title">Services</h2>
@@ -476,16 +504,16 @@ export function SalonLanding() {
               ) : null}
             </div>
             {hasServices ? (
-              <ul className="menu-list">
+              <ul className="panel price-list">
                 {services.slice(0, SERVICES_SHOWN).map((service) => (
                   <li key={service.id}>
-                    <button type="button" className="menu-row" onClick={() => openService(service.id)}>
-                      <span className="menu-copy">
+                    <button type="button" className="price-row" onClick={() => openService(service.id)}>
+                      <span className="row-copy">
                         <strong>{service.name}</strong>
                         <small className="tabular">{formatMinutes(service.estimatedDuration)}</small>
                       </span>
-                      <span className="menu-price tabular">{formatInr(service.price)}</span>
-                      <ChevronRightIcon size={16} />
+                      <span className="price tabular">{formatInr(service.price)}</span>
+                      {activeVisit ? <ChevronRightIcon size={18} /> : <PlusIcon size={18} />}
                     </button>
                   </li>
                 ))}
@@ -529,43 +557,51 @@ export function SalonLanding() {
               </ul>
             </section>
           ) : null}
-        </ScreenReveal>
-      </div>
 
-      <div className="dock has-nav">
-        <div className="dock-inner">
-          {lookupMessage && !activeVisit ? (
-            <p className="dock-note" role="status">{lookupMessage}</p>
+          {address ? (
+            <button type="button" className="address-row" onClick={() => setInfoSheetOpen(true)}>
+              <MapPinIcon size={20} />
+              <span>{address}</span>
+              <ChevronRightIcon size={18} />
+            </button>
           ) : null}
-          {!queue.acceptingEntries && !activeVisit ? (
-            <p className="dock-note" role="status">{getQueueStatusMessage(queue.status)}</p>
-          ) : null}
-          <button
-            className="primary-button full-width"
-            type="button"
-            disabled={
-              (!activeVisit && !hasServices) || trackingCheckLoading || Boolean(trackingCheckError)
-            }
-            onClick={() => {
-              triggerHaptic(10);
-              navigate(`/s/${salonSlug}/${activeVisit ? "queue" : "services"}`);
-            }}
-          >
-            <span>
-              {activeVisit
-                ? "View My Queue"
-                : trackingCheckLoading
-                  ? "One moment…"
-                  : !hasServices
-                    ? "No services available"
-                    : queue.acceptingEntries
-                      ? "Join the queue"
-                      : "Browse services"}
-            </span>
-            <ArrowRightIcon size={18} />
-          </button>
         </div>
-        <BottomNav salonSlug={salonSlug} hasActiveQueue={Boolean(activeVisit)} />
+
+        <div className="dock has-nav">
+          <div className="dock-inner">
+            {lookupMessage && !activeVisit ? (
+              <p className="dock-note" role="status">{lookupMessage}</p>
+            ) : null}
+            {!queue.acceptingEntries && !activeVisit ? (
+              <p className="dock-note" role="status">{getQueueStatusMessage(queue.status)}</p>
+            ) : null}
+            <button
+              className="primary-button full-width"
+              type="button"
+              disabled={
+                (!activeVisit && !hasServices) || trackingCheckLoading || Boolean(trackingCheckError)
+              }
+              onClick={() => {
+                triggerHaptic(10);
+                navigate(`/s/${salonSlug}/${activeVisit ? "queue" : "services"}`);
+              }}
+            >
+              <span>
+                {activeVisit
+                  ? "View My Queue"
+                  : trackingCheckLoading
+                    ? "One moment…"
+                    : !hasServices
+                      ? "No services available"
+                      : queue.acceptingEntries
+                        ? "Join the queue"
+                        : "Browse services"}
+              </span>
+              <ArrowRightIcon size={18} />
+            </button>
+          </div>
+          <BottomNav salonSlug={salonSlug} hasActiveQueue={Boolean(activeVisit)} />
+        </div>
       </div>
 
       <BottomSheet
@@ -616,7 +652,12 @@ export function SalonLanding() {
         title="Enter your mobile number"
         subtitle="If you've already booked here, we'll take you straight to your place in the queue."
       >
-        <MobileLookup salonSlug={salonSlug} initialPhone={journey?.phone} onResult={handleLookup} />
+        <MobileLookup
+          salonSlug={salonSlug}
+          initialPhone={journey?.phone}
+          onResult={handleLookup}
+          onSkip={closeLookup}
+        />
       </BottomSheet>
 
       <NotificationPermissionModal

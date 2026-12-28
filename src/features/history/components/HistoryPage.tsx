@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { BottomNav } from "../../../components/layout/BottomNav";
+import { MirrorMark } from "../../../components/brand/Mirror";
 import { ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import { StarIcon } from "../../../components/icons/Icons";
 import { formatInr } from "../../../lib/format";
@@ -22,6 +23,21 @@ function formatDate(value?: string) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+/** Visits arrive newest first; this keeps that order and adds a heading per month. */
+function groupByMonth(visits: HistoryVisit[]) {
+  const groups: Array<{ month: string; visits: HistoryVisit[] }> = [];
+  for (const visit of visits) {
+    const date = new Date(visit.completedAt || visit.skippedAt || visit.joinedAt);
+    const month = Number.isNaN(date.getTime())
+      ? "Earlier"
+      : new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(date);
+    const last = groups[groups.length - 1];
+    if (last?.month === month) last.visits.push(visit);
+    else groups.push({ month, visits: [visit] });
+  }
+  return groups;
 }
 
 export function HistoryPage() {
@@ -98,10 +114,11 @@ export function HistoryPage() {
   }
 
   return (
-    <main className="screen history-screen">
+    <main className="screen">
       <AppHeader backTo={`/s/${salonSlug}`} title="History" />
 
       <div className="wrap page-body">
+        <h1 className="page-title">Your visits</h1>
         <div className="segmented" role="group" aria-label="History filter">
           {(["all", "salon"] as const).map((value) => (
             <button
@@ -121,7 +138,7 @@ export function HistoryPage() {
         {loading ? (
           <div className="skeleton-stack" aria-label="Loading service history" aria-busy="true">
             {[0, 1, 2].map((row) => (
-              <div className="skeleton" style={{ height: 92 }} key={row} />
+              <div className="skeleton" style={{ height: 104 }} key={row} />
             ))}
           </div>
         ) : error ? (
@@ -132,44 +149,52 @@ export function HistoryPage() {
             </button>
           </p>
         ) : list.length > 0 ? (
-          <ul className="history-list" key={tab}>
-            {list.map((item) => (
-              <li key={item.visitId}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerHaptic(6);
-                    setActiveVisit(item);
-                  }}
-                >
-                  <span className="menu-copy">
-                    <strong>{item.salon?.name ?? "Salon visit"}</strong>
-                    <span>{item.services.map((service) => service.name).join(", ") || "Salon service"}</span>
-                    <small>
-                      {formatDate(item.completedAt || item.skippedAt || item.joinedAt)}
-                      {item.assignedBarber?.name ? ` with ${item.assignedBarber.name}` : ""}
-                    </small>
-                  </span>
-                  <span className="history-end">
-                    {item.status === "COMPLETED" ? (
-                      <>
-                        <strong className="tabular">{formatInr(item.serviceTotal)}</strong>
-                        <small className={item.review ? "is-rated" : ""}>
-                          <StarIcon size={14} filled={Boolean(item.review)} />
-                          {item.review ? item.review.rating : "Rate"}
-                        </small>
-                      </>
-                    ) : (
-                      <span className="status-pill status-skipped">Skipped</span>
-                    )}
-                  </span>
-                </button>
-              </li>
+          <div className="history-list" key={tab}>
+            {groupByMonth(list).map((group) => (
+              <section key={group.month} aria-label={group.month}>
+                <h2>{group.month}</h2>
+                <ul className="panel">
+                  {group.visits.map((item) => (
+                    <li key={item.visitId}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          triggerHaptic(6);
+                          setActiveVisit(item);
+                        }}
+                      >
+                        <span className="row-copy">
+                          <strong>{item.salon?.name ?? "Salon visit"}</strong>
+                          <span>{item.services.map((service) => service.name).join(", ") || "Salon service"}</span>
+                          <small>
+                            {formatDate(item.completedAt || item.skippedAt || item.joinedAt)}
+                            {item.assignedBarber?.name ? ` with ${item.assignedBarber.name}` : ""}
+                          </small>
+                        </span>
+                        <span className="history-end">
+                          {item.status === "COMPLETED" ? (
+                            <>
+                              <strong className="tabular">{formatInr(item.serviceTotal)}</strong>
+                              <small className={item.review ? "is-rated" : ""}>
+                                <StarIcon size={14} filled={Boolean(item.review)} />
+                                {item.review ? item.review.rating : "Rate"}
+                              </small>
+                            </>
+                          ) : (
+                            <span className="status-pill status-skipped">Skipped</span>
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         ) : (
           <ScreenReveal className="empty-state">
-            <h1>No visits yet</h1>
+            <MirrorMark />
+            <h2>No visits yet</h2>
             <p>
               {tab === "all"
                 ? "Your finished visits and receipts will appear here."

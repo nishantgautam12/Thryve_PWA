@@ -4,8 +4,8 @@ import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { JourneySteps } from "../../../components/layout/JourneySteps";
 import { FeedbackState } from "../../../components/feedback/FeedbackState";
-import { KineticLoader, QueueCelebrationCrest } from "../../../components/motion/QueueAnimations";
-import { ScreenReveal, SPRING_SHEET } from "../../../components/motion/MotionPrimitives";
+import { KineticLoader } from "../../../components/motion/QueueAnimations";
+import { EASE_CALM, ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import { ArrowRightIcon, MessageCircleIcon, ShareIcon } from "../../../components/icons/Icons";
 import { useJourney } from "../../../app/providers/JourneyProvider";
 import { ApiError, setCustomerSessionVerified } from "../../../lib/api/client";
@@ -20,6 +20,7 @@ import { queueApi } from "../api/queue.api";
 import { getVisitHeadline } from "../visit-status";
 import { QueuePass } from "./QueuePass";
 import { triggerHaptic } from "../../../lib/haptics";
+import { useThemeColor } from "../../../lib/useThemeColor";
 import { normalizeIndianMobile } from "../../../lib/phone";
 import {
   getPushAvailability,
@@ -224,6 +225,8 @@ export function ConfirmationPage() {
     setAttempt((value) => value + 1);
   }
 
+  useThemeColor(error ? null : "#1f090f");
+
   if (loading) {
     return (
       <KineticLoader
@@ -258,7 +261,7 @@ export function ConfirmationPage() {
             ) : null}
             {existingVisitLoading ? <div className="skeleton" style={{ height: 220 }} /> : null}
             {existingVisit ? (
-              <section className="pass-card" aria-label="Existing active booking">
+              <section aria-label="Existing active booking">
                 <QueuePass
                   visit={existingVisit}
                   name={getBookedName(existingVisit.tokenNumber, existingVisit.joinedAt)}
@@ -373,28 +376,29 @@ export function ConfirmationPage() {
   }
 
   return (
-    <main className="screen confirmation-screen">
+    <main className="screen on-dark is-stage">
       <AppHeader title={tracking?.salon?.name ?? "Booking confirmed"} />
 
       <div className="wrap page-body">
         <JourneySteps current="ticket" />
 
         <div className="page-heading is-centered">
-          <QueueCelebrationCrest />
           <h1 className="page-title">
             {tracking ? getVisitHeadline(tracking) : "You're in the queue"}
           </h1>
+          <p>Here's your ticket. Your place updates by itself.</p>
         </div>
 
-        <motion.section
-          className="pass-card"
-          aria-label="Your queue pass"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...SPRING_SHEET, delay: 0.12 }}
-        >
-          <QueuePass visit={passVisit} name={getBookedName(booked.tokenNumber, booked.createdAt)} />
-        </motion.section>
+        <div className="ticket-slot">
+          <motion.section
+            aria-label="Your queue pass"
+            initial={{ y: "-100%" }}
+            animate={{ y: 0 }}
+            transition={{ duration: 0.9, delay: 0.15, ease: EASE_CALM }}
+          >
+            <QueuePass visit={passVisit} name={getBookedName(booked.tokenNumber, booked.createdAt)} />
+          </motion.section>
+        </div>
 
         {trackingError ? (
           <div className="notice-banner" role="status">
@@ -438,7 +442,7 @@ export function ConfirmationPage() {
         </ScreenReveal>
 
         {booked.services?.length ? (
-          <section aria-label="Booked services">
+          <section className="panel receipt" aria-label="Booked services">
             <ul className="line-items">
               {booked.services.map((service, index) => (
                 <li key={`${service.name}-${index}`}>

@@ -64,6 +64,14 @@ export function ChevronLeftIcon(props: IconProps) {
   );
 }
 
+export function PlusIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M12 5.5v13M5.5 12h13" />
+    </IconBase>
+  );
+}
+
 export function CheckIcon(props: IconProps) {
   return (
     <IconBase {...props}>
@@ -340,25 +348,5 @@ export function StarIcon({ filled = false, ...props }: IconProps & { filled?: bo
         fill={filled ? "currentColor" : "none"}
       />
     </IconBase>
-  );
-}
-
-/** Three empty places in a line: nobody is waiting under this customer's name. */
-export function EmptyQueueIllustration() {
-  return (
-    <svg width="132" height="44" viewBox="0 0 132 44" fill="none" aria-hidden="true">
-      {[22, 66, 110].map((x, index) => (
-        <circle
-          key={x}
-          cx={x}
-          cy="22"
-          r="18"
-          fill={index === 1 ? "var(--brand-tint)" : "none"}
-          stroke={index === 1 ? "var(--brand)" : "var(--line-strong)"}
-          strokeWidth="2"
-          strokeDasharray={index === 1 ? undefined : "4 5"}
-        />
-      ))}
-    </svg>
   );
 }
