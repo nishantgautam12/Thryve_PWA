@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { JourneySteps } from "../../../components/layout/JourneySteps";
+import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
@@ -16,7 +17,8 @@ import {
 import { useJourney } from "../../../app/providers/JourneyProvider";
 import { servicesApi } from "../../services/api/services.api";
 import { isActiveVisitStatus, type QueueAvailability, type SalonService } from "../../../types/api";
-import { ApiError } from "../../../lib/api/client";
+import { ApiError, isCustomerSessionVerified } from "../../../lib/api/client";
+import { normalizeIndianMobile } from "../../../lib/phone";
 import { salonApi } from "../../salon/api/salon.api";
 import { queueApi } from "../../queue/api/queue.api";
 import { triggerHaptic } from "../../../lib/haptics";
@@ -27,17 +29,9 @@ import {
   savePushConsent,
 } from "../../../lib/notifications/customer-push";
 
-type FieldErrors = { name?: string; phone?: string };
+import { MobileVerification, type VerifiedMobile } from "./MobileVerification";
 
-function isValidIndianMobile(input: string) {
-  let digits = input.replace(/\D/g, "");
-  if (digits.startsWith("91") && digits.length === 12) {
-    digits = digits.slice(2);
-  } else if (digits.startsWith("0") && digits.length === 11) {
-    digits = digits.slice(1);
-  }
-  return /^[6-9]\d{9}$/.test(digits);
-}
+type FieldErrors = { name?: string; phone?: string };
 
 function getQueueStatusMessage(availability: QueueAvailability) {
   switch (availability.status) {
@@ -105,7 +99,9 @@ export function DetailsPage() {
   const [existingQueueRefresh, setExistingQueueRefresh] = useState(0);
   const [pushPermissionPending, setPushPermissionPending] = useState(false);
   const [pushConsentMessage, setPushConsentMessage] = useState("");
+  const [verificationOpen, setVerificationOpen] = useState(false);
   const pushAvailability = getPushAvailability();
+  const sessionVerified = isCustomerSessionVerified() || Boolean(journey.verifiedPhone);
 
   useEffect(() => {
     let active = true;
@@ -231,7 +227,7 @@ export function DetailsPage() {
     const nextErrors: FieldErrors = {};
     if (!name.trim()) nextErrors.name = "Enter your full name.";
     else if (name.trim().length > 120) nextErrors.name = "Your name must be 120 characters or fewer.";
-    if (!isValidIndianMobile(phone)) {
+    if (!normalizeIndianMobile(phone)) {
       nextErrors.phone = "Enter a valid 10-digit Indian mobile number.";
     }
     setErrors(nextErrors);
@@ -246,7 +242,25 @@ export function DetailsPage() {
       phone: phone.trim(),
       notes: notes.trim(),
     });
+    // A returning session may be verified without this tab knowing the number; the backend
+    // then confirms the match and the confirmation step handles a mismatch.
+    const verifiedAnotherNumber =
+      Boolean(journey.verifiedPhone) && normalizeIndianMobile(phone) !== journey.verifiedPhone;
+    if (!sessionVerified || verifiedAnotherNumber) {
+      setVerificationOpen(true);
+      return;
+    }
     navigate(`/s/${salonSlug}/confirmation`);
+  }
+
+  function handleVerified(result: VerifiedMobile) {
+    setVerificationOpen(false);
+    journey.setVerifiedPhone(result.phone);
+    setPhone(result.phone);
+    const hasActiveVisit = result.visit && isActiveVisitStatus(result.visit.status);
+    navigate(`/s/${salonSlug}/${hasActiveVisit ? "queue" : "confirmation"}`, {
+      replace: Boolean(hasActiveVisit),
+    });
   }
 
   const isSubmitDisabled =
@@ -389,7 +403,7 @@ export function DetailsPage() {
                 </span>
                 <div
                   className={`input-wrap ${
-                    errors.phone ? "error" : isValidIndianMobile(phone) ? "valid" : ""
+                    errors.phone ? "error" : normalizeIndianMobile(phone) ? "valid" : ""
                   }`}
                 >
                   <span className="input-icon" aria-hidden="true">
@@ -408,7 +422,7 @@ export function DetailsPage() {
                     aria-invalid={Boolean(errors.phone)}
                     aria-describedby={errors.phone ? "phone-error" : undefined}
                   />
-                  {isValidIndianMobile(phone) && !errors.phone ? (
+                  {normalizeIndianMobile(phone) && !errors.phone ? (
                     <span className="input-valid-badge" aria-hidden="true">
                       <CheckIcon size={13} />
                     </span>
@@ -534,7 +548,11 @@ export function DetailsPage() {
 
               <div className="privacy-note">
                 <InfoCircleIcon size={16} />
-                <p>No OTP needed. We'll use your number only for queue updates.</p>
+                <p>
+                  {sessionVerified
+                    ? "We'll use your number only for your booking and queue updates."
+                    : "We'll verify this number with a one-time SMS code, then use it only for your booking and queue updates."}
+                </p>
               </div>
             </ScreenReveal>
           </div>
@@ -555,6 +573,19 @@ export function DetailsPage() {
             </motion.button>
           </div>
         </form>
+
+        <BottomSheet
+          open={verificationOpen}
+          onClose={() => setVerificationOpen(false)}
+          title="Verify your mobile"
+          subtitle="One quick check before you join the queue."
+        >
+          <MobileVerification
+            salonSlug={salonSlug}
+            initialPhone={phone}
+            onVerified={handleVerified}
+          />
+        </BottomSheet>
       </div>
     </main>
   );

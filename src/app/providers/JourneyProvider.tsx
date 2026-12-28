@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { JoinQueueResponse } from "../../types/api";
+import { normalizeIndianMobile } from "../../lib/phone";
 
 type JourneyState = {
   selectedIds: string[];
   customerName: string;
   phone: string;
+  verifiedPhone: string;
   notes: string;
   whatsappConsent: boolean;
   webPushConsent: boolean;
@@ -15,6 +17,7 @@ type JourneyState = {
 type JourneyContextValue = JourneyState & {
   setSelectedIds: (ids: string[]) => void;
   setCustomerDetails: (details: { customerName: string; phone: string; notes: string }) => void;
+  setVerifiedPhone: (phone: string) => void;
   setWhatsappConsent: (consent: boolean) => void;
   setWebPushConsent: (consent: boolean) => void;
   setConfirmation: (confirmation: JoinQueueResponse) => void;
@@ -46,6 +49,7 @@ function createInitialState(salonKey = ""): JourneyState {
     selectedIds: [],
     customerName: "",
     phone: "",
+    verifiedPhone: "",
     notes: "",
     whatsappConsent: false,
     webPushConsent: getDefaultWebPushConsent(salonKey),
@@ -83,6 +87,7 @@ function restoreState(salonKey: string): JourneyState {
         : [],
       customerName: typeof value.customerName === "string" ? value.customerName : "",
       phone: typeof value.phone === "string" ? value.phone : "",
+      verifiedPhone: typeof value.verifiedPhone === "string" ? value.verifiedPhone : "",
       notes: typeof value.notes === "string" ? value.notes : "",
       whatsappConsent: value.whatsappConsent === true,
       webPushConsent: value.webPushConsent === true || getDefaultWebPushConsent(salonKey),
@@ -125,6 +130,16 @@ export function JourneyProvider({ children, salonKey = "" }: { children: ReactNo
         confirmation: null,
         joinIdempotencyKey: makeIdempotencyKey(),
       })),
+    setVerifiedPhone: (verifiedPhone) => setState((current) => ({
+      ...current,
+      verifiedPhone,
+      phone: verifiedPhone,
+      // The same number keeps its key so a retried join is still replayed, not duplicated.
+      joinIdempotencyKey:
+        normalizeIndianMobile(current.phone) === verifiedPhone
+          ? current.joinIdempotencyKey
+          : makeIdempotencyKey(),
+    })),
     setWhatsappConsent: (whatsappConsent) => setState((current) => ({
       ...current,
       whatsappConsent,

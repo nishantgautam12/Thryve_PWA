@@ -16,7 +16,8 @@ import {
   UsersIcon,
 } from "../../../components/icons/Icons";
 import { useJourney } from "../../../app/providers/JourneyProvider";
-import { ApiError } from "../../../lib/api/client";
+import { ApiError, setCustomerSessionVerified } from "../../../lib/api/client";
+import { MobileVerification, type VerifiedMobile } from "../../customer/components/MobileVerification";
 import { saveTrackingToken } from "../api/tracking-reference";
 import type { TrackingVisit } from "../../../types/api";
 import { isActiveVisitStatus } from "../../../types/api";
@@ -116,11 +117,12 @@ export function ConfirmationPage() {
         triggerHaptic([10, 30, 14]);
         journey.setConfirmation(result);
       })
-      .catch((caught) =>
-        setError(
-          caught instanceof ApiError ? caught : new ApiError("REQUEST_FAILED", "Queue join failed.", 0),
-        ),
-      )
+      .catch((caught) => {
+        const joinError =
+          caught instanceof ApiError ? caught : new ApiError("REQUEST_FAILED", "Queue join failed.", 0);
+        if (joinError.code === "MOBILE_VERIFICATION_REQUIRED") setCustomerSessionVerified(false);
+        setError(joinError);
+      })
       .finally(() => setLoading(false));
   }, [journey, salonSlug, attempt]);
 
@@ -229,6 +231,22 @@ export function ConfirmationPage() {
       window.removeEventListener("focus", refreshOnFocus);
     };
   }, [confirmation]);
+
+  function retryJoin() {
+    setError(null);
+    submitted.current = false;
+    setLoading(true);
+    setAttempt((value) => value + 1);
+  }
+
+  function handleVerified({ phone, visit }: VerifiedMobile) {
+    journey.setVerifiedPhone(phone);
+    if (visit && isActiveVisitStatus(visit.status)) {
+      navigate(`/s/${salonSlug}/queue`, { replace: true });
+      return;
+    }
+    retryJoin();
+  }
 
   if (loading) {
     return (
@@ -353,16 +371,36 @@ export function ConfirmationPage() {
       );
     }
 
+    if (error.code === "MOBILE_VERIFICATION_REQUIRED" || error.code === "VERIFIED_PHONE_MISMATCH") {
+      return (
+        <main className="screen conflict-screen">
+          <div className="phone-shell conflict-shell">
+            <AppHeader backTo={`/s/${salonSlug}/details`} salonSlug={salonSlug} title="Verify Mobile" />
+            <div className="page-body">
+              <div className="page-heading">
+                <h1>Verify your mobile</h1>
+                <p>
+                  {error.code === "VERIFIED_PHONE_MISMATCH"
+                    ? "This number is different from the one verified in this browser. Verify it to finish joining the queue."
+                    : "Verify your number to finish joining the queue. Your selection is saved."}
+                </p>
+              </div>
+              <MobileVerification
+                salonSlug={salonSlug}
+                initialPhone={journey.phone}
+                onVerified={handleVerified}
+              />
+            </div>
+          </div>
+        </main>
+      );
+    }
+
     return (
       <FeedbackState
         title="Unable to join queue"
         message={error.message}
-        retry={() => {
-          setError(null);
-          submitted.current = false;
-          setLoading(true);
-          setAttempt((value) => value + 1);
-        }}
+        retry={retryJoin}
       />
     );
   }

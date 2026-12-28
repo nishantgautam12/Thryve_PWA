@@ -6,6 +6,7 @@ import { JourneyProvider, useJourney } from "../src/app/providers/JourneyProvide
 import { DetailsPage } from "../src/features/customer/components/DetailsPage";
 import { servicesApi } from "../src/features/services/api/services.api";
 import { salonApi } from "../src/features/salon/api/salon.api";
+import { setCustomerSessionVerified } from "../src/lib/api/client";
 import { queueApi } from "../src/features/queue/api/queue.api";
 
 vi.mock("../src/features/services/api/services.api", () => ({
@@ -40,6 +41,7 @@ function DetailsSetup() {
 describe("customer details", () => {
   beforeEach(() => {
     sessionStorage.clear();
+    setCustomerSessionVerified(true);
     vi.mocked(servicesApi.list).mockResolvedValue({ services: [service] });
     vi.mocked(salonApi.availability).mockResolvedValue({
       status: "OPEN",

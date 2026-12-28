@@ -109,7 +109,7 @@ describe("customer browser push", () => {
 
   it("reports unsupported browsers without requesting permission", async () => {
     const requestPermission = vi.fn();
-    Object.defineProperty(window, "Notification", { configurable: true, value: undefined });
+    Reflect.deleteProperty(window, "Notification");
     Object.defineProperty(window, "PushManager", { configurable: true, value: class {} });
     const push = await import("../src/lib/notifications/customer-push");
 

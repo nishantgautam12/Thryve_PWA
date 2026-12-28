@@ -77,6 +77,17 @@ export type JoinQueueResponse = {
   idempotentReplay: boolean;
 };
 
+export type CustomerOtpRequestResponse = {
+  message: string;
+  expiresIn: number;
+  resendAfter: number;
+};
+
+export type CustomerOtpVerifyResponse = {
+  verified: boolean;
+  visit: TrackingVisit | null;
+};
+
 export type VisitServiceDetail = {
   name: string;
   price: number;

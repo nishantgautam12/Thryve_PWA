@@ -70,7 +70,7 @@ describe("queue confirmation", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText("#T-017")).toBeInTheDocument();
+    expect(await screen.findByText("#2")).toBeInTheDocument();
     expect(window.localStorage.getItem("thryve:customer-tracking:test-salon")).toBe(trackingToken);
     await userEvent.setup().click(screen.getByRole("button", { name: /Share Tracking Link/ }));
     expect(share).toHaveBeenCalledWith(expect.objectContaining({
@@ -123,9 +123,8 @@ describe("queue confirmation", () => {
 
     expect(await screen.findByRole("heading", { name: "You're already in the queue" })).toBeInTheDocument();
     expect(await screen.findByText("Test Salon")).toBeInTheDocument();
-    expect(screen.getByText("#T-023")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("2 customers ahead")).toBeInTheDocument();
+    expect(screen.getByText("#3")).toBeInTheDocument();
+    expect(screen.getByText("Customers ahead").parentElement).toHaveTextContent("2");
     expect(queueApi.myQueue).toHaveBeenCalledWith("test-salon");
     expect(queueApi.join).toHaveBeenCalledWith("test-salon", expect.objectContaining({
       notificationConsent: { webPush: false, whatsapp: true, sms: false },

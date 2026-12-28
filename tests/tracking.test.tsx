@@ -45,11 +45,11 @@ describe("live queue tracking", () => {
     );
 
     expect(await screen.findByText("QR Studio A")).toBeInTheDocument();
-    expect(screen.getByText("#T-007")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Called" })).toBeInTheDocument();
     expect(screen.getByText("Called", { selector: ".status-indicator" })).toBeInTheDocument();
     expect(screen.getByText("Alex Barber")).toBeInTheDocument();
     expect(screen.getByText("Signature Cut")).toBeInTheDocument();
-    expect(screen.getByText("0 customers ahead")).toBeInTheDocument();
+    expect(screen.getByText("Customers ahead").parentElement).toHaveTextContent("0");
     expect(screen.getByText("5–10 mins")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Refresh Status" }));
     expect(queueApi.track).toHaveBeenCalledTimes(2);
@@ -89,7 +89,7 @@ describe("live queue tracking", () => {
     );
 
     expect(await screen.findByText("QR Studio A")).toBeInTheDocument();
-    expect(screen.getByText("#T-007")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Called" })).toBeInTheDocument();
     expect(screen.getByText("Signature Cut")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Share Tracking Link/ })).toBeInTheDocument();
   });

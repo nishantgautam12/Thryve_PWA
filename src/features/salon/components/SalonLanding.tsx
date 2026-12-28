@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ApiError } from "../../../lib/api/client";
+import { ApiError, isCustomerSessionVerified } from "../../../lib/api/client";
 import { salonApi } from "../api/salon.api";
 import { servicesApi } from "../../services/api/services.api";
 import { queueApi } from "../../queue/api/queue.api";
@@ -40,6 +40,7 @@ import {
   getPushAvailabilityMessage,
   savePushConsent,
 } from "../../../lib/notifications/customer-push";
+import { MobileVerification, type VerifiedMobile } from "../../customer/components/MobileVerification";
 import { NotificationPermissionModal } from "../../queue/components/NotificationPermissionModal";
 
 const WEEKDAYS = [
@@ -150,6 +151,8 @@ export function SalonLanding() {
   const [trackedVisit, setTrackedVisit] = useState<TrackingVisit | null>(null);
   const [trackingCheckLoading, setTrackingCheckLoading] = useState(false);
   const [trackingCheckError, setTrackingCheckError] = useState("");
+  const [verificationOpen, setVerificationOpen] = useState(false);
+  const bookAfterVerification = useRef(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [infoSheetOpen, setInfoSheetOpen] = useState(false);
   const [selectedBarber, setSelectedBarber] = useState<SalonBarber | null>(null);
@@ -171,6 +174,8 @@ export function SalonLanding() {
   const showNotifModal =
     !loading &&
     !error &&
+    !trackingCheckLoading &&
+    !verificationOpen &&
     hasNotificationApi &&
     pushPermission === "default" &&
     !pushPromptDismissed;
@@ -184,9 +189,45 @@ export function SalonLanding() {
     }
   };
 
+  const verificationDismissedKey = `thryve:verify-prompt-dismissed:${salonSlug}`;
+
+  const closeVerification = () => {
+    setVerificationOpen(false);
+    bookAfterVerification.current = false;
+    try {
+      window.sessionStorage.setItem(verificationDismissedKey, "1");
+    } catch {
+      // ignore storage restrictions
+    }
+  };
+
+  const handleVerified = ({ phone, visit }: VerifiedMobile) => {
+    const continueBooking = bookAfterVerification.current;
+    bookAfterVerification.current = false;
+    journey?.setVerifiedPhone(phone);
+    setVerificationOpen(false);
+    if (visit && isActiveVisitStatus(visit.status)) {
+      setTrackedVisit(visit);
+      navigate(`/s/${salonSlug}/queue`);
+    } else if (continueBooking) {
+      navigate(`/s/${salonSlug}/services`);
+    }
+  };
+
   useEffect(() => {
     let active = true;
     let checking = false;
+    let prompted = false;
+    const promptForVerification = () => {
+      if (prompted || isCustomerSessionVerified()) return;
+      prompted = true;
+      try {
+        if (window.sessionStorage.getItem(`thryve:verify-prompt-dismissed:${salonSlug}`) === "1") return;
+      } catch {
+        // ignore storage restrictions
+      }
+      setVerificationOpen(true);
+    };
     setTrackingCheckError("");
     setTrackingCheckLoading(true);
     const checkMyQueue = async () => {
@@ -197,6 +238,7 @@ export function SalonLanding() {
         if (!active) return;
         setTrackedVisit(visit);
         setTrackingCheckError("");
+        if (!visit) promptForVerification();
       } catch (caught) {
         if (active) {
           setTrackingCheckError(
@@ -839,6 +881,9 @@ export function SalonLanding() {
                 triggerHaptic(10);
                 if (activeTrackedVisit) {
                   navigate(`/s/${salonSlug}/queue`);
+                } else if (!isCustomerSessionVerified() && !journey?.verifiedPhone) {
+                  bookAfterVerification.current = true;
+                  setVerificationOpen(true);
                 } else {
                   navigate(`/s/${salonSlug}/services`);
                 }
@@ -964,6 +1009,19 @@ export function SalonLanding() {
               ) : null}
             </div>
           ) : null}
+        </BottomSheet>
+
+        <BottomSheet
+          open={verificationOpen && !activeTrackedVisit}
+          onClose={closeVerification}
+          title="Verify your mobile"
+          subtitle="Already booked on another browser or device? We'll bring your booking back."
+        >
+          <MobileVerification
+            salonSlug={salonSlug}
+            initialPhone={journey?.phone}
+            onVerified={handleVerified}
+          />
         </BottomSheet>
 
         <NotificationPermissionModal

@@ -116,6 +116,7 @@ describe("salon landing availability", () => {
         timezone: "Asia/Kolkata",
         operatingHours: {},
         queueIntakeEnabled: true,
+        galleryImages: ["https://example.com/photo-1.jpg"],
         barbers,
       },
     });
@@ -264,8 +265,8 @@ describe("salon landing availability", () => {
     );
 
     expect(await screen.findByText("You're already in the queue")).toBeInTheDocument();
-    expect(screen.getByText(/Token #T-012/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "My Queue · #T-012" })).toBeInTheDocument();
+    expect(screen.getByText("Position #2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "My Queue · #2" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View My Queue" })).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "View My Queue" }));
     expect(await screen.findByText("Restored queue route")).toBeInTheDocument();

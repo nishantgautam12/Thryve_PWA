@@ -20,6 +20,7 @@ export class ApiError extends Error implements ApiErrorShape {
 }
 
 const CUSTOMER_SESSION_STORAGE_KEY = "thryve:customer-session";
+const CUSTOMER_VERIFIED_STORAGE_KEY = "thryve:customer-verified";
 const CUSTOMER_SESSION_HEADER = "X-Customer-Session";
 const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -40,9 +41,37 @@ export function hasCustomerSessionToken(): boolean {
 function saveCustomerSessionToken(token: string | null): void {
   if (!token || !SESSION_TOKEN_PATTERN.test(token) || typeof window === "undefined") return;
   try {
+    // A replaced session starts out unverified on the backend, so the hint must not outlive it.
+    if (window.localStorage.getItem(CUSTOMER_SESSION_STORAGE_KEY) !== token) {
+      window.localStorage.removeItem(CUSTOMER_VERIFIED_STORAGE_KEY);
+    }
     window.localStorage.setItem(CUSTOMER_SESSION_STORAGE_KEY, token);
   } catch {
     // Storage may be restricted in private browsing; cookie fallback remains active.
+  }
+}
+
+/**
+ * Whether this browser's session has completed mobile verification. This is only a
+ * hint to avoid repeating the OTP step: the backend enforces verification on booking.
+ * It deliberately holds no phone number or code.
+ */
+export function isCustomerSessionVerified(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(CUSTOMER_VERIFIED_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setCustomerSessionVerified(verified: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (verified) window.localStorage.setItem(CUSTOMER_VERIFIED_STORAGE_KEY, "1");
+    else window.localStorage.removeItem(CUSTOMER_VERIFIED_STORAGE_KEY);
+  } catch {
+    // Without storage the customer may be asked to verify again on the next visit.
   }
 }
 

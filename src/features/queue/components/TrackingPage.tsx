@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { io } from "socket.io-client";
@@ -23,10 +23,11 @@ import {
   ShareIcon,
   UsersIcon,
 } from "../../../components/icons/Icons";
-import { ApiError, API_BASE_URL } from "../../../lib/api/client";
+import { ApiError, API_BASE_URL, isCustomerSessionVerified } from "../../../lib/api/client";
+import { MobileVerification, type VerifiedMobile } from "../../customer/components/MobileVerification";
 import { isActiveVisitStatus, type TrackingVisit } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
-import { getTrackingToken, saveTrackingToken } from "../api/tracking-reference";
+import { getTrackingToken, removeTrackingToken, saveTrackingToken } from "../api/tracking-reference";
 import { getInitials } from "../../../lib/media/salonMedia";
 import { useOptionalJourney } from "../../../app/providers/JourneyProvider";
 import { triggerHaptic } from "../../../lib/haptics";
@@ -104,6 +105,9 @@ export function TrackingPage() {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [completedModalOpen, setCompletedModalOpen] = useState(false);
   const [dismissedCompletedId, setDismissedCompletedId] = useState<string | null>(null);
+  const [verificationOpen, setVerificationOpen] = useState(false);
+  const [matchedToken, setMatchedToken] = useState<{ visitKey: string; token: string } | null>(null);
+  const matchingToken = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -160,6 +164,37 @@ export function TrackingPage() {
     };
   }, [trackingToken, salonSlug, isMyQueueRoute, refresh, dismissedCompletedId]);
 
+  // A visit recovered by mobile number can be newer than the token saved in this browser, so
+  // the saved token only drives realtime, push and sharing once it resolves to this visit.
+  const visitKey = visit ? visit.visitId || visit.joinedAt : "";
+  const tokenChecked = matchedToken?.visitKey === visitKey;
+  const liveToken = trackingToken || (tokenChecked ? (matchedToken?.token ?? "") : "");
+  useEffect(() => {
+    if (!isMyQueueRoute || !visitKey || tokenChecked || matchingToken.current) return;
+    const stored = getTrackingToken(salonSlug);
+    if (!stored) {
+      setMatchedToken({ visitKey, token: "" });
+      return;
+    }
+    matchingToken.current = true;
+    queueApi
+      .track(stored)
+      .then(({ visit: tokenVisit }) => {
+        const matches = (tokenVisit.visitId || tokenVisit.joinedAt) === visitKey;
+        setMatchedToken({ visitKey, token: matches ? stored : "" });
+      })
+      .catch((caught: unknown) => {
+        // Other failures are transient; the next status refresh checks again.
+        if (caught instanceof ApiError && caught.status === 404) {
+          removeTrackingToken(salonSlug, stored);
+          setMatchedToken({ visitKey, token: "" });
+        }
+      })
+      .finally(() => {
+        matchingToken.current = false;
+      });
+  }, [isMyQueueRoute, salonSlug, visitKey, tokenChecked, refresh]);
+
   const pushVisitId = visit?.visitId;
   const pushVisitStatus = visit?.status;
   const pushVisitSalonSlug = visit?.salon?.slug;
@@ -167,12 +202,18 @@ export function TrackingPage() {
     if (!pushVisitStatus || !isActiveVisitStatus(pushVisitStatus)) return;
     const visitSalonSlug = pushVisitSalonSlug || salonSlug;
     if (!visitSalonSlug || !(journey?.webPushConsent || hasPushConsent(visitSalonSlug))) return;
-    const token = trackingToken || getTrackingToken(visitSalonSlug);
-    if (!token) return;
+    if (!liveToken) {
+      if (tokenChecked) {
+        setPushSetupMessage(
+          "Push alerts aren't available for this booking in this browser. Keep this page open for automatic updates.",
+        );
+      }
+      return;
+    }
 
     let active = true;
     const syncToken = () => {
-      syncPushTokenForVisit(token, visitSalonSlug)
+      syncPushTokenForVisit(liveToken, visitSalonSlug)
         .then(() => {
           if (active) setPushSetupMessage("This device is registered for queue alerts.");
         })
@@ -204,14 +245,13 @@ export function TrackingPage() {
     pushVisitStatus,
     pushVisitSalonSlug,
     salonSlug,
-    trackingToken,
+    liveToken,
+    tokenChecked,
     journey?.webPushConsent,
   ]);
 
   useEffect(() => {
-    const socketTrackingToken =
-      trackingToken || (salonSlug ? (getTrackingToken(salonSlug) ?? "") : "");
-    if (!socketTrackingToken) return;
+    if (!liveToken) return;
     const configuredRealtimeUrl = import.meta.env.VITE_REALTIME_URL as string | undefined;
     const realtimeOrigin = configuredRealtimeUrl
       ? new URL(configuredRealtimeUrl, window.location.origin).origin
@@ -219,7 +259,7 @@ export function TrackingPage() {
         ? new URL(API_BASE_URL, window.location.origin).origin
         : window.location.origin;
     const socket = io(realtimeOrigin, {
-      auth: { trackingToken: socketTrackingToken },
+      auth: { trackingToken: liveToken },
       transports: ["websocket", "polling"],
     });
     const refreshStatus = () => setRefresh((value) => value + 1);
@@ -231,7 +271,7 @@ export function TrackingPage() {
     return () => {
       socket.disconnect();
     };
-  }, [trackingToken, salonSlug]);
+  }, [liveToken]);
 
   useEffect(() => {
     const refreshStatus = () => {
@@ -258,6 +298,7 @@ export function TrackingPage() {
   }
 
   if (queueNotFound && isMyQueueRoute) {
+    const canRecover = !isCustomerSessionVerified() && !journey?.verifiedPhone;
     return (
       <main className="screen tracking-screen">
         <div className="phone-shell tracking-shell has-bottom-nav">
@@ -282,6 +323,15 @@ export function TrackingPage() {
                   <span>Browse services</span>
                   <ArrowRightIcon size={17} />
                 </button>
+                {canRecover ? (
+                  <button
+                    className="secondary-button full-width"
+                    type="button"
+                    onClick={() => setVerificationOpen(true)}
+                  >
+                    Booked on another browser? Find it
+                  </button>
+                ) : null}
                 <button
                   className="text-button full-width"
                   type="button"
@@ -294,6 +344,22 @@ export function TrackingPage() {
             </ScreenReveal>
           </section>
           <BottomNav salonSlug={salonSlug} selectedCount={journey?.selectedIds.length ?? 0} />
+          <BottomSheet
+            open={verificationOpen}
+            onClose={() => setVerificationOpen(false)}
+            title="Verify your mobile"
+            subtitle="We'll bring back your active booking at this salon."
+          >
+            <MobileVerification
+              salonSlug={salonSlug}
+              initialPhone={journey?.phone}
+              onVerified={({ phone }: VerifiedMobile) => {
+                journey?.setVerifiedPhone(phone);
+                setVerificationOpen(false);
+                setRefresh((value) => value + 1);
+              }}
+            />
+          </BottomSheet>
         </div>
       </main>
     );
@@ -351,9 +417,8 @@ export function TrackingPage() {
     { key: "service" as const, label: "Service" },
   ];
 
-  const shareToken = trackingToken || (salonSlug ? getTrackingToken(salonSlug) : null);
-  const trackingUrl = shareToken
-    ? new URL(`/q/${encodeURIComponent(shareToken)}`, window.location.origin).toString()
+  const trackingUrl = liveToken
+    ? new URL(`/q/${encodeURIComponent(liveToken)}`, window.location.origin).toString()
     : "";
   const resolvedSalonSlug = visit.salon?.slug ?? salonSlug;
 
@@ -768,9 +833,8 @@ export function TrackingPage() {
             resolvedSalonSlug ? () => navigate(`/s/${encodeURIComponent(resolvedSalonSlug)}/history`) : undefined
           }
           onSubmitReview={async (rating, comment) => {
-            const activeToken = trackingToken || (resolvedSalonSlug ? getTrackingToken(resolvedSalonSlug) : null);
-            const response = activeToken
-              ? await queueApi.submitReviewByToken(activeToken, rating, comment)
+            const response = liveToken
+              ? await queueApi.submitReviewByToken(liveToken, rating, comment)
               : resolvedSalonSlug && visit.visitId
                 ? await queueApi.submitReviewForSession(resolvedSalonSlug, visit.visitId, rating, comment)
                 : null;
