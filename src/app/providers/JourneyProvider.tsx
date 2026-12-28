@@ -17,6 +17,7 @@ type JourneyState = {
 type JourneyContextValue = JourneyState & {
   setSelectedIds: (ids: string[]) => void;
   setCustomerDetails: (details: { customerName: string; phone: string; notes: string }) => void;
+  setPhone: (phone: string) => void;
   setVerifiedPhone: (phone: string) => void;
   setWhatsappConsent: (consent: boolean) => void;
   setWebPushConsent: (consent: boolean) => void;
@@ -130,6 +131,14 @@ export function JourneyProvider({ children, salonKey = "" }: { children: ReactNo
         confirmation: null,
         joinIdempotencyKey: makeIdempotencyKey(),
       })),
+    setPhone: (phone) => setState((current) => ({
+      ...current,
+      phone,
+      joinIdempotencyKey:
+        normalizeIndianMobile(current.phone) === normalizeIndianMobile(phone)
+          ? current.joinIdempotencyKey
+          : makeIdempotencyKey(),
+    })),
     setVerifiedPhone: (verifiedPhone) => setState((current) => ({
       ...current,
       verifiedPhone,

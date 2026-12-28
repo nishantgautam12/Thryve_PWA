@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ApiError, isCustomerSessionVerified } from "../../../lib/api/client";
@@ -40,7 +40,7 @@ import {
   getPushAvailabilityMessage,
   savePushConsent,
 } from "../../../lib/notifications/customer-push";
-import { MobileVerification, type VerifiedMobile } from "../../customer/components/MobileVerification";
+import { MobileLookup, type MobileLookupResult } from "../../customer/components/MobileLookup";
 import { NotificationPermissionModal } from "../../queue/components/NotificationPermissionModal";
 
 const WEEKDAYS = [
@@ -151,8 +151,8 @@ export function SalonLanding() {
   const [trackedVisit, setTrackedVisit] = useState<TrackingVisit | null>(null);
   const [trackingCheckLoading, setTrackingCheckLoading] = useState(false);
   const [trackingCheckError, setTrackingCheckError] = useState("");
-  const [verificationOpen, setVerificationOpen] = useState(false);
-  const bookAfterVerification = useRef(false);
+  const [lookupOpen, setLookupOpen] = useState(false);
+  const [lookupMessage, setLookupMessage] = useState("");
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [infoSheetOpen, setInfoSheetOpen] = useState(false);
   const [selectedBarber, setSelectedBarber] = useState<SalonBarber | null>(null);
@@ -175,7 +175,7 @@ export function SalonLanding() {
     !loading &&
     !error &&
     !trackingCheckLoading &&
-    !verificationOpen &&
+    !lookupOpen &&
     hasNotificationApi &&
     pushPermission === "default" &&
     !pushPromptDismissed;
@@ -189,28 +189,23 @@ export function SalonLanding() {
     }
   };
 
-  const verificationDismissedKey = `thryve:verify-prompt-dismissed:${salonSlug}`;
-
-  const closeVerification = () => {
-    setVerificationOpen(false);
-    bookAfterVerification.current = false;
+  const closeLookup = () => {
+    setLookupOpen(false);
     try {
-      window.sessionStorage.setItem(verificationDismissedKey, "1");
+      window.sessionStorage.setItem(`thryve:lookup-prompt-done:${salonSlug}`, "1");
     } catch {
       // ignore storage restrictions
     }
   };
 
-  const handleVerified = ({ phone, visit }: VerifiedMobile) => {
-    const continueBooking = bookAfterVerification.current;
-    bookAfterVerification.current = false;
-    journey?.setVerifiedPhone(phone);
-    setVerificationOpen(false);
-    if (visit && isActiveVisitStatus(visit.status)) {
+  const handleLookup = ({ phone, visit }: MobileLookupResult) => {
+    journey?.setPhone(phone);
+    closeLookup();
+    if (visit) {
       setTrackedVisit(visit);
       navigate(`/s/${salonSlug}/queue`);
-    } else if (continueBooking) {
-      navigate(`/s/${salonSlug}/services`);
+    } else {
+      setLookupMessage("No active booking found for this number. You can book your turn now.");
     }
   };
 
@@ -218,15 +213,16 @@ export function SalonLanding() {
     let active = true;
     let checking = false;
     let prompted = false;
-    const promptForVerification = () => {
+    const promptForLookup = () => {
+      // A session verified earlier by OTP already resolves its number through My Queue.
       if (prompted || isCustomerSessionVerified()) return;
       prompted = true;
       try {
-        if (window.sessionStorage.getItem(`thryve:verify-prompt-dismissed:${salonSlug}`) === "1") return;
+        if (window.sessionStorage.getItem(`thryve:lookup-prompt-done:${salonSlug}`) === "1") return;
       } catch {
         // ignore storage restrictions
       }
-      setVerificationOpen(true);
+      setLookupOpen(true);
     };
     setTrackingCheckError("");
     setTrackingCheckLoading(true);
@@ -238,7 +234,7 @@ export function SalonLanding() {
         if (!active) return;
         setTrackedVisit(visit);
         setTrackingCheckError("");
-        if (!visit) promptForVerification();
+        if (!visit) promptForLookup();
       } catch (caught) {
         if (active) {
           setTrackingCheckError(
@@ -881,9 +877,6 @@ export function SalonLanding() {
                 triggerHaptic(10);
                 if (activeTrackedVisit) {
                   navigate(`/s/${salonSlug}/queue`);
-                } else if (!isCustomerSessionVerified() && !journey?.verifiedPhone) {
-                  bookAfterVerification.current = true;
-                  setVerificationOpen(true);
                 } else {
                   navigate(`/s/${salonSlug}/services`);
                 }
@@ -901,6 +894,11 @@ export function SalonLanding() {
               </span>
               <ArrowRightIcon size={17} />
             </motion.button>
+            {lookupMessage && !activeTrackedVisit ? (
+              <p className="dock-status-note" role="status">
+                {lookupMessage}
+              </p>
+            ) : null}
             {!queue.acceptingEntries ? (
               <p className="dock-status-note" role="status">
                 {getQueueStatusMessage(queue.status)}
@@ -1012,15 +1010,15 @@ export function SalonLanding() {
         </BottomSheet>
 
         <BottomSheet
-          open={verificationOpen && !activeTrackedVisit}
-          onClose={closeVerification}
-          title="Verify your mobile"
+          open={lookupOpen && !activeTrackedVisit}
+          onClose={closeLookup}
+          title="Enter your mobile number"
           subtitle="Already booked on another browser or device? We'll bring your booking back."
         >
-          <MobileVerification
+          <MobileLookup
             salonSlug={salonSlug}
             initialPhone={journey?.phone}
-            onVerified={handleVerified}
+            onResult={handleLookup}
           />
         </BottomSheet>
 

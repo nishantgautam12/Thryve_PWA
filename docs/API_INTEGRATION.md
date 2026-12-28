@@ -22,6 +22,9 @@ An active-visit conflict returns HTTP 409 with code `ACTIVE_VISIT_EXISTS` and a 
 
 The customer app uses the session-owned My Queue endpoint as its source of truth after refresh or navigation. It may also store the tracking token per salon as a convenience for the shareable `/q/:trackingToken` route; recovery does not depend on that browser-stored token. Tracking endpoints expose only visit status, selected service names, queue position/ahead count, current backend wait estimate, salon timezone, and barber/service timing where available. They do not expose customer name or phone. Recalculate by polling every 30–60 seconds and when the page regains focus; estimates are derived from current waiting visits and barber workloads.
 
+## Pilot: booking recovery by mobile number (no OTP)
+**Pending backend support.** The PWA calls `POST /public/salons/:slug/my-queue/lookup` with `{ phone }` (normalized `+91XXXXXXXXXX`) and expects `{ visit: TrackingVisit | null }`. The backend must bind the number to the current customer session so `my-queue` returns the visit afterwards, must accept `POST .../visits` without OTP verification, and should rate limit the lookup strictly. No tracking token is returned, so realtime, push and link sharing stay limited to browsers that hold the visit's token; others poll every 30 seconds. The endpoint is defined only in `src/features/customer/api/booking-lookup.api.ts`. The OTP API and `MobileVerification` component are kept but unused in the pilot.
+
 ## Unsupported or unconfirmed
 No rating, hero image, close time, currency code, or barber name assignment is exposed by the public endpoints documented here unless the backend response/schema supplies it. The app therefore does not invent those values.
 

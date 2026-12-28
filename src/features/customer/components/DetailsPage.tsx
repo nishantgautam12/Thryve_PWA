@@ -3,7 +3,6 @@ import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AppHeader } from "../../../components/layout/AppHeader";
 import { JourneySteps } from "../../../components/layout/JourneySteps";
-import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { ScreenReveal } from "../../../components/motion/MotionPrimitives";
 import {
   ArrowRightIcon,
@@ -17,7 +16,7 @@ import {
 import { useJourney } from "../../../app/providers/JourneyProvider";
 import { servicesApi } from "../../services/api/services.api";
 import { isActiveVisitStatus, type QueueAvailability, type SalonService } from "../../../types/api";
-import { ApiError, isCustomerSessionVerified } from "../../../lib/api/client";
+import { ApiError } from "../../../lib/api/client";
 import { normalizeIndianMobile } from "../../../lib/phone";
 import { salonApi } from "../../salon/api/salon.api";
 import { queueApi } from "../../queue/api/queue.api";
@@ -28,8 +27,6 @@ import {
   requestPushPermission,
   savePushConsent,
 } from "../../../lib/notifications/customer-push";
-
-import { MobileVerification, type VerifiedMobile } from "./MobileVerification";
 
 type FieldErrors = { name?: string; phone?: string };
 
@@ -99,9 +96,7 @@ export function DetailsPage() {
   const [existingQueueRefresh, setExistingQueueRefresh] = useState(0);
   const [pushPermissionPending, setPushPermissionPending] = useState(false);
   const [pushConsentMessage, setPushConsentMessage] = useState("");
-  const [verificationOpen, setVerificationOpen] = useState(false);
   const pushAvailability = getPushAvailability();
-  const sessionVerified = isCustomerSessionVerified() || Boolean(journey.verifiedPhone);
 
   useEffect(() => {
     let active = true;
@@ -242,25 +237,7 @@ export function DetailsPage() {
       phone: phone.trim(),
       notes: notes.trim(),
     });
-    // A returning session may be verified without this tab knowing the number; the backend
-    // then confirms the match and the confirmation step handles a mismatch.
-    const verifiedAnotherNumber =
-      Boolean(journey.verifiedPhone) && normalizeIndianMobile(phone) !== journey.verifiedPhone;
-    if (!sessionVerified || verifiedAnotherNumber) {
-      setVerificationOpen(true);
-      return;
-    }
     navigate(`/s/${salonSlug}/confirmation`);
-  }
-
-  function handleVerified(result: VerifiedMobile) {
-    setVerificationOpen(false);
-    journey.setVerifiedPhone(result.phone);
-    setPhone(result.phone);
-    const hasActiveVisit = result.visit && isActiveVisitStatus(result.visit.status);
-    navigate(`/s/${salonSlug}/${hasActiveVisit ? "queue" : "confirmation"}`, {
-      replace: Boolean(hasActiveVisit),
-    });
   }
 
   const isSubmitDisabled =
@@ -549,9 +526,7 @@ export function DetailsPage() {
               <div className="privacy-note">
                 <InfoCircleIcon size={16} />
                 <p>
-                  {sessionVerified
-                    ? "We'll use your number only for your booking and queue updates."
-                    : "We'll verify this number with a one-time SMS code, then use it only for your booking and queue updates."}
+                  We'll use your number only for your booking and queue updates.
                 </p>
               </div>
             </ScreenReveal>
@@ -573,19 +548,6 @@ export function DetailsPage() {
             </motion.button>
           </div>
         </form>
-
-        <BottomSheet
-          open={verificationOpen}
-          onClose={() => setVerificationOpen(false)}
-          title="Verify your mobile"
-          subtitle="One quick check before you join the queue."
-        >
-          <MobileVerification
-            salonSlug={salonSlug}
-            initialPhone={phone}
-            onVerified={handleVerified}
-          />
-        </BottomSheet>
       </div>
     </main>
   );

@@ -4,7 +4,7 @@ import { io } from "socket.io-client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SalonJourneyLayout } from "../src/app/router/AppRouter";
-import { verificationApi } from "../src/features/customer/api/verification.api";
+import { bookingLookupApi } from "../src/features/customer/api/booking-lookup.api";
 import { DetailsPage } from "../src/features/customer/components/DetailsPage";
 import { queueApi } from "../src/features/queue/api/queue.api";
 import { ConfirmationPage } from "../src/features/queue/components/ConfirmationPage";
@@ -15,8 +15,8 @@ import { servicesApi } from "../src/features/services/api/services.api";
 import { ApiError, setCustomerSessionVerified } from "../src/lib/api/client";
 import type { TrackingVisit } from "../src/types/api";
 
-vi.mock("../src/features/customer/api/verification.api", () => ({
-  verificationApi: { requestOtp: vi.fn(), verifyOtp: vi.fn() },
+vi.mock("../src/features/customer/api/booking-lookup.api", () => ({
+  bookingLookupApi: { findActiveVisit: vi.fn() },
 }));
 vi.mock("../src/features/salon/api/salon.api", () => ({
   salonApi: { get: vi.fn(), availability: vi.fn() },
@@ -63,11 +63,9 @@ function open(path: string) {
   return userEvent.setup();
 }
 
-async function verify(user: ReturnType<typeof userEvent.setup>, phone?: string) {
-  if (phone) await user.type(await screen.findByPlaceholderText("10-digit mobile number"), phone);
-  await user.click(await screen.findByRole("button", { name: "Send code" }));
-  await user.type(await screen.findByPlaceholderText("6-digit code"), "123456");
-  await user.click(screen.getByRole("button", { name: "Verify" }));
+async function lookUp(user: ReturnType<typeof userEvent.setup>, phone: string) {
+  await user.type(await screen.findByPlaceholderText("10-digit mobile number"), phone);
+  await user.click(screen.getByRole("button", { name: "Continue" }));
 }
 
 function saveJourney(extra: Record<string, unknown> = {}) {
@@ -99,8 +97,7 @@ describe("active booking recovery", () => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     vi.clearAllMocks();
-    vi.mocked(verificationApi.requestOtp).mockResolvedValue({ message: "", expiresIn: 300, resendAfter: 60 });
-    vi.mocked(verificationApi.verifyOtp).mockResolvedValue({ verified: true, visit: null });
+    vi.mocked(bookingLookupApi.findActiveVisit).mockReset().mockResolvedValue({ visit: null });
     vi.mocked(queueApi.myQueue).mockReset().mockResolvedValue({ visit: null });
     vi.mocked(queueApi.track).mockReset().mockResolvedValue({ visit });
     vi.mocked(queueApi.join).mockReset().mockResolvedValue(joined);
@@ -123,22 +120,23 @@ describe("active booking recovery", () => {
   });
   afterEach(cleanup);
 
-  it("recovers a booking in a new browser after verification", async () => {
+  it("recovers a booking in a new browser from the mobile number alone", async () => {
     vi.mocked(queueApi.myQueue).mockResolvedValueOnce({ visit: null }).mockResolvedValue({ visit });
-    vi.mocked(verificationApi.verifyOtp).mockResolvedValue({ verified: true, visit });
+    vi.mocked(bookingLookupApi.findActiveVisit).mockResolvedValue({ visit });
     const user = open("/s/salon-a");
-    await verify(user, "9876543210");
+    await lookUp(user, "98765 43210");
     expect(await screen.findByRole("heading", { name: "#3" })).toBeInTheDocument();
+    expect(bookingLookupApi.findActiveVisit).toHaveBeenCalledWith("salon-a", PHONE);
     expect(screen.getByText("Waiting", { selector: ".status-indicator" })).toBeInTheDocument();
     expect(screen.getByText(/20–25 min/)).toBeInTheDocument();
     expect(queueApi.join).not.toHaveBeenCalled();
   });
 
-  it("restores a valid session without asking for a code", async () => {
+  it("restores a valid session without asking for a number", async () => {
     vi.mocked(queueApi.myQueue).mockResolvedValue({ visit });
     open("/s/salon-a");
     expect(await screen.findByRole("button", { name: "View My Queue" })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Verify your mobile" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Enter your mobile number" })).not.toBeInTheDocument();
   });
 
   it("lets a verified customer without an active booking book again directly", async () => {
@@ -150,19 +148,37 @@ describe("active booking recovery", () => {
     const user = open("/s/salon-a");
     const book = await screen.findByRole("button", { name: "Book Your Turn" });
     await waitFor(() => expect(book).toBeEnabled());
-    expect(screen.queryByRole("dialog", { name: "Verify your mobile" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Enter your mobile number" })).not.toBeInTheDocument();
     await user.click(book);
     expect(await screen.findByText("Service menu")).toBeInTheDocument();
   });
 
-  it("asks again when booking after the prompt was dismissed, then continues", async () => {
+  it("continues with normal booking when the number has no active visit", async () => {
+    const user = open("/s/salon-a");
+    await lookUp(user, "9876543210");
+    expect(await screen.findByText(/No active booking found for this number/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Enter your mobile number" })).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Book Your Turn" }));
+    expect(await screen.findByText("Service menu")).toBeInTheDocument();
+    expect(JSON.parse(window.sessionStorage.getItem(JOURNEY_KEY) ?? "{}")).toMatchObject({ phone: PHONE });
+  });
+
+  it("lets the customer book after dismissing the prompt", async () => {
     const user = open("/s/salon-a");
     await screen.findByPlaceholderText("10-digit mobile number");
     await user.click(screen.getByRole("button", { name: "Close panel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Book Your Turn" }));
-    await verify(user, "9876543210");
     expect(await screen.findByText("Service menu")).toBeInTheDocument();
+    expect(bookingLookupApi.findActiveVisit).not.toHaveBeenCalled();
+  });
+
+  it("keeps the prompt open when the lookup backend is unavailable", async () => {
+    vi.mocked(bookingLookupApi.findActiveVisit).mockRejectedValue(new ApiError("NOT_FOUND", "x", 404));
+    const user = open("/s/salon-a");
+    await lookUp(user, "9876543210");
+    expect(await screen.findByText(/lookup is temporarily unavailable/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("10-digit mobile number")).toHaveValue("9876543210");
   });
 
   it("does not prompt or allow booking while the session check is failing", async () => {
@@ -170,42 +186,35 @@ describe("active booking recovery", () => {
     open("/s/salon-a");
     expect(await screen.findByText(/Couldn't verify your saved queue entry/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Book Your Turn" })).toBeDisabled();
-    expect(screen.queryByRole("dialog", { name: "Verify your mobile" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Enter your mobile number" })).not.toBeInTheDocument();
   });
 
-  it("verifies on the details step before submitting a booking", async () => {
+  it("submits a booking from the details step without OTP", async () => {
     saveJourney();
     const user = open("/s/salon-a/details");
     const submit = await screen.findByRole("button", { name: /Join Queue/ });
     await waitFor(() => expect(submit).toBeEnabled());
     await user.click(submit);
-    expect(queueApi.join).not.toHaveBeenCalled();
-    await verify(user);
     await waitFor(() => expect(queueApi.join).toHaveBeenCalledOnce());
-    expect(vi.mocked(queueApi.join).mock.calls[0]?.[1]).toMatchObject({ phone: PHONE });
   });
 
-  it("re-verifies when the number differs from the one verified in this tab", async () => {
-    setCustomerSessionVerified(true);
-    saveJourney({ verifiedPhone: "+919123456789" });
-    const user = open("/s/salon-a/details");
-    const submit = await screen.findByRole("button", { name: /Join Queue/ });
-    await waitFor(() => expect(submit).toBeEnabled());
-    await user.click(submit);
-    expect(await screen.findByRole("dialog", { name: "Verify your mobile" })).toBeInTheDocument();
-    expect(queueApi.join).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["MOBILE_VERIFICATION_REQUIRED", 401],
-    ["VERIFIED_PHONE_MISMATCH", 403],
-  ])("handles %s and retries the join with the same idempotency key", async (code, status) => {
+  it("explains when the backend still requires OTP and retries with the same key", async () => {
     saveJourney();
-    vi.mocked(queueApi.join).mockRejectedValueOnce(new ApiError(code, "x", status));
+    vi.mocked(queueApi.join).mockRejectedValueOnce(new ApiError("MOBILE_VERIFICATION_REQUIRED", "x", 401));
     const user = open("/s/salon-a/confirmation");
-    await verify(user);
+    expect(await screen.findByText(/Online booking is temporarily unavailable/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /try again|retry/i }));
     await waitFor(() => expect(queueApi.join).toHaveBeenCalledTimes(2));
     expect(vi.mocked(queueApi.join).mock.calls.map((call) => call[2])).toEqual(["original-key", "original-key"]);
+  });
+
+  it("finds a duplicate made in another browser by the booked number", async () => {
+    saveJourney();
+    vi.mocked(queueApi.join).mockRejectedValue(new ApiError("ACTIVE_VISIT_EXISTS", "x", 409));
+    vi.mocked(bookingLookupApi.findActiveVisit).mockResolvedValue({ visit });
+    open("/s/salon-a/confirmation");
+    expect(await screen.findByRole("region", { name: "Existing active booking" })).toHaveTextContent("#3");
+    expect(bookingLookupApi.findActiveVisit).toHaveBeenCalledWith("salon-a", PHONE);
   });
 
   it("shows the existing booking when the backend rejects a duplicate", async () => {
@@ -220,11 +229,12 @@ describe("active booking recovery", () => {
     expect(queueApi.join).toHaveBeenCalledOnce();
   });
 
-  it("offers recovery from an empty My Queue in an unverified browser", async () => {
+  it("offers recovery from an empty My Queue in another browser", async () => {
     vi.mocked(queueApi.myQueue).mockResolvedValueOnce({ visit: null }).mockResolvedValue({ visit });
     const user = open("/s/salon-a/queue");
     await user.click(await screen.findByRole("button", { name: /Booked on another browser/ }));
-    await verify(user, "9876543210");
+    vi.mocked(bookingLookupApi.findActiveVisit).mockResolvedValue({ visit });
+    await lookUp(user, "9876543210");
     expect(await screen.findByRole("heading", { name: "#3" })).toBeInTheDocument();
   });
 

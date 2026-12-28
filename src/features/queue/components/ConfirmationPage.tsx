@@ -17,12 +17,13 @@ import {
 } from "../../../components/icons/Icons";
 import { useJourney } from "../../../app/providers/JourneyProvider";
 import { ApiError, setCustomerSessionVerified } from "../../../lib/api/client";
-import { MobileVerification, type VerifiedMobile } from "../../customer/components/MobileVerification";
+import { bookingLookupApi } from "../../customer/api/booking-lookup.api";
 import { saveTrackingToken } from "../api/tracking-reference";
 import type { TrackingVisit } from "../../../types/api";
 import { isActiveVisitStatus } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
 import { triggerHaptic } from "../../../lib/haptics";
+import { normalizeIndianMobile } from "../../../lib/phone";
 import {
   getPushAvailability,
   requestPushPermission,
@@ -38,6 +39,17 @@ function getExistingVisitStatus(status: TrackingVisit["status"]) {
     COMPLETED: "Completed",
     SKIPPED: "No show",
   }[status];
+}
+
+function getJoinErrorMessage(error: ApiError) {
+  switch (error.code) {
+    case "MOBILE_VERIFICATION_REQUIRED":
+      return "Online booking is temporarily unavailable. Please ask the salon desk to add you to the queue.";
+    case "VERIFIED_PHONE_MISMATCH":
+      return "This browser is linked to a different mobile number. Book with that number or ask the salon desk for help.";
+    default:
+      return error.message;
+  }
 }
 
 async function copyText(value: string) {
@@ -81,6 +93,7 @@ export function ConfirmationPage() {
   });
   const [attempt, setAttempt] = useState(0);
   const submitted = useRef(false);
+  const journeyPhone = journey.phone;
 
   useEffect(() => {
     if (journey.confirmation || submitted.current) return;
@@ -131,16 +144,23 @@ export function ConfirmationPage() {
     let active = true;
     setExistingVisitError("");
     setExistingVisitLoading(true);
-    queueApi
-      .myQueue(salonSlug)
-      .then(({ visit }) => {
+    // This browser's own session or saved token comes first; the booked number covers visits
+    // created in another browser.
+    const findExistingVisit = async () => {
+      const { visit } = await queueApi.myQueue(salonSlug);
+      if (visit && isActiveVisitStatus(visit.status)) return visit;
+      const phone = normalizeIndianMobile(journeyPhone);
+      return phone ? (await bookingLookupApi.findActiveVisit(salonSlug, phone)).visit : null;
+    };
+    findExistingVisit()
+      .then((visit) => {
         if (!active) return;
         if (visit && isActiveVisitStatus(visit.status)) {
           setExistingVisit(visit);
           return;
         }
         setExistingVisitError(
-          "This browser session could not securely retrieve the active booking. Try again, reopen your saved tracking link, or ask the salon desk for help.",
+          "We couldn't load your active booking. Try again, reopen your saved tracking link, or ask the salon desk for help.",
         );
       })
       .catch((caught) => {
@@ -158,7 +178,7 @@ export function ConfirmationPage() {
     return () => {
       active = false;
     };
-  }, [error, salonSlug, navigate, existingVisitAttempt]);
+  }, [error, salonSlug, journeyPhone, existingVisitAttempt]);
 
   const confirmation = journey.confirmation;
   const confirmationToken = confirmation?.trackingToken;
@@ -239,15 +259,6 @@ export function ConfirmationPage() {
     setAttempt((value) => value + 1);
   }
 
-  function handleVerified({ phone, visit }: VerifiedMobile) {
-    journey.setVerifiedPhone(phone);
-    if (visit && isActiveVisitStatus(visit.status)) {
-      navigate(`/s/${salonSlug}/queue`, { replace: true });
-      return;
-    }
-    retryJoin();
-  }
-
   if (loading) {
     return (
       <KineticLoader
@@ -277,7 +288,7 @@ export function ConfirmationPage() {
                 </h1>
                 <p>
                   {existingVisitLoading
-                    ? "Retrieving your active visit securely…"
+                    ? "Retrieving your active visit…"
                     : "Follow your current booking below. You can book again once this visit is finished."}
                 </p>
               </div>
@@ -371,35 +382,10 @@ export function ConfirmationPage() {
       );
     }
 
-    if (error.code === "MOBILE_VERIFICATION_REQUIRED" || error.code === "VERIFIED_PHONE_MISMATCH") {
-      return (
-        <main className="screen conflict-screen">
-          <div className="phone-shell conflict-shell">
-            <AppHeader backTo={`/s/${salonSlug}/details`} salonSlug={salonSlug} title="Verify Mobile" />
-            <div className="page-body">
-              <div className="page-heading">
-                <h1>Verify your mobile</h1>
-                <p>
-                  {error.code === "VERIFIED_PHONE_MISMATCH"
-                    ? "This number is different from the one verified in this browser. Verify it to finish joining the queue."
-                    : "Verify your number to finish joining the queue. Your selection is saved."}
-                </p>
-              </div>
-              <MobileVerification
-                salonSlug={salonSlug}
-                initialPhone={journey.phone}
-                onVerified={handleVerified}
-              />
-            </div>
-          </div>
-        </main>
-      );
-    }
-
     return (
       <FeedbackState
         title="Unable to join queue"
-        message={error.message}
+        message={getJoinErrorMessage(error)}
         retry={retryJoin}
       />
     );

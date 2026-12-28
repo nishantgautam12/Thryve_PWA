@@ -23,8 +23,8 @@ import {
   ShareIcon,
   UsersIcon,
 } from "../../../components/icons/Icons";
-import { ApiError, API_BASE_URL, isCustomerSessionVerified } from "../../../lib/api/client";
-import { MobileVerification, type VerifiedMobile } from "../../customer/components/MobileVerification";
+import { ApiError, API_BASE_URL } from "../../../lib/api/client";
+import { MobileLookup, type MobileLookupResult } from "../../customer/components/MobileLookup";
 import { isActiveVisitStatus, type TrackingVisit } from "../../../types/api";
 import { queueApi } from "../api/queue.api";
 import { getTrackingToken, removeTrackingToken, saveTrackingToken } from "../api/tracking-reference";
@@ -105,7 +105,8 @@ export function TrackingPage() {
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [completedModalOpen, setCompletedModalOpen] = useState(false);
   const [dismissedCompletedId, setDismissedCompletedId] = useState<string | null>(null);
-  const [verificationOpen, setVerificationOpen] = useState(false);
+  const [lookupOpen, setLookupOpen] = useState(false);
+  const [lookupMessage, setLookupMessage] = useState("");
   const [matchedToken, setMatchedToken] = useState<{ visitKey: string; token: string } | null>(null);
   const matchingToken = useRef(false);
 
@@ -298,7 +299,12 @@ export function TrackingPage() {
   }
 
   if (queueNotFound && isMyQueueRoute) {
-    const canRecover = !isCustomerSessionVerified() && !journey?.verifiedPhone;
+    const handleLookup = ({ phone, visit: found }: MobileLookupResult) => {
+      journey?.setPhone(phone);
+      setLookupOpen(false);
+      setLookupMessage(found ? "" : "No active booking was found for this number at this salon.");
+      if (found) setRefresh((value) => value + 1);
+    };
     return (
       <main className="screen tracking-screen">
         <div className="phone-shell tracking-shell has-bottom-nav">
@@ -314,6 +320,9 @@ export function TrackingPage() {
                 You don't have an active queue entry at this salon. Browse the services to book your
                 turn.
               </p>
+              {lookupMessage ? (
+                <p className="notice-banner" role="status">{lookupMessage}</p>
+              ) : null}
               <div className="empty-state-actions">
                 <button
                   className="primary-button full-width"
@@ -323,15 +332,13 @@ export function TrackingPage() {
                   <span>Browse services</span>
                   <ArrowRightIcon size={17} />
                 </button>
-                {canRecover ? (
-                  <button
-                    className="secondary-button full-width"
-                    type="button"
-                    onClick={() => setVerificationOpen(true)}
-                  >
-                    Booked on another browser? Find it
-                  </button>
-                ) : null}
+                <button
+                  className="secondary-button full-width"
+                  type="button"
+                  onClick={() => setLookupOpen(true)}
+                >
+                  Booked on another browser? Find it
+                </button>
                 <button
                   className="text-button full-width"
                   type="button"
@@ -345,19 +352,15 @@ export function TrackingPage() {
           </section>
           <BottomNav salonSlug={salonSlug} selectedCount={journey?.selectedIds.length ?? 0} />
           <BottomSheet
-            open={verificationOpen}
-            onClose={() => setVerificationOpen(false)}
-            title="Verify your mobile"
+            open={lookupOpen}
+            onClose={() => setLookupOpen(false)}
+            title="Find your booking"
             subtitle="We'll bring back your active booking at this salon."
           >
-            <MobileVerification
+            <MobileLookup
               salonSlug={salonSlug}
               initialPhone={journey?.phone}
-              onVerified={({ phone }: VerifiedMobile) => {
-                journey?.setVerifiedPhone(phone);
-                setVerificationOpen(false);
-                setRefresh((value) => value + 1);
-              }}
+              onResult={handleLookup}
             />
           </BottomSheet>
         </div>
